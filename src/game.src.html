@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamedevs Trynnabe Alive XXVI</title>
+<style>@font-face{font-family:"Press Start 2P";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/press-start-2p-latin-400-normal.woff2) format("woff2"),url(fonts/press-start-2p-latin-400-normal.woff) format("woff")}</style>
+<style>
+/* VOICE an 8-bit handheld story about a game studio, wearing a crime-epic HUD
+   IDEA four-colour handheld scenes per chapter; HUD, mission banners and help boxes borrow open-world crime-game grammar
+   PICTURE the 384x216 pixel world: office, boardroom, awards stage, layoff webinar, night crunch, launch party
+   COLOUR dusk neon, muted: plum-black ink, pink-white paper, one muted neon pink for emphasis, one soft violet for meters
+   TYPE Pricedown (pre-rendered outlines of fixed words only) for titles and banners; Press Start 2P for live text
+   LAYOUT one letterboxed stage; HUD top-right, relationship meters bottom-left, help boxes top-left, dialogue bottom */
+:root{color-scheme:dark;--ink:#1b1524;--paper:#f7f1f5;--pink:#e283ad;--pinkd:#a8557e;--violet:#a796dd;--mute:#b9adc7;--line:#3b3049;--sub:#6b5d7a;--px:"Press Start 2P",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#0b0810;overflow:hidden}
+body{color:var(--paper);font:8px/1.5 var(--px);-webkit-font-smoothing:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+::selection{background:var(--pink);color:var(--ink)}
+input{caret-color:var(--pink)}
+:focus{outline:none}
+:focus-visible{outline:1px solid var(--pink);outline-offset:1px}
+#screen{position:fixed;left:50%;top:50%;width:384px;height:216px;transform-origin:center;overflow:hidden;background:#000}
+#cv{position:absolute;inset:0;width:384px;height:216px;image-rendering:pixelated}
+#hud{z-index:2}#page{z-index:3}#dlg,#menu{z-index:5}#toasts{z-index:6}#banner{z-index:7}#pauseBtn{z-index:8}#pause{z-index:9}
+#screen.notimer #tbar,#screen.notimer #tnum{visibility:hidden}
+.out{text-shadow:1px 0 var(--ink),-1px 0 var(--ink),0 1px var(--ink),0 -1px var(--ink),1px 1px var(--ink),-1px -1px var(--ink),1px -1px var(--ink),-1px 1px var(--ink)}
+.tri{display:inline-block;width:4px;height:6px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.pd{display:block;overflow:visible}
+#turn{display:none}
+@media (orientation:portrait) and (max-width:700px){#turn{display:block;position:fixed;left:0;right:0;bottom:12%;text-align:center;font:12px/1.6 var(--px);color:var(--pink);padding:0 16px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="screen" role="application" aria-label="Gamedevs Trynnabe Alive XXVI">
+<canvas id="cv" width="384" height="216" aria-hidden="true"></canvas>
+
+<style>
+#hud{position:absolute;inset:0;pointer-events:none;transition:opacity .3s}
+#hud.off{opacity:0}
+.tr{position:absolute;right:6px;top:4px;display:grid;justify-items:end;gap:2px}
+.cashrow{display:flex;align-items:center;gap:4px}
+#hCash{font-size:8px;line-height:10px;color:var(--paper)}
+#hCash.neg{color:var(--pink)}
+#hDelta{font-size:5px;line-height:6px;opacity:0}
+#hDelta.down{color:var(--pink)}#hDelta.up{color:var(--violet)}
+#hDelta.show{animation:dl 2.6s ease-out forwards}
+@keyframes dl{0%{opacity:0;transform:translateX(3px)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+#hStars{display:flex;gap:1px}
+#hStars svg{width:9px;height:9px}
+#hTier{font-size:5px;line-height:6px;color:var(--paper)}
+#meters{position:absolute;left:4px;bottom:4px;width:76px;padding:4px 5px 5px;background:#1b1524;border:1px solid var(--line);border-radius:3px;display:grid;gap:2px;align-content:start}
+.mt{display:grid;gap:1px}
+.mt .l{display:flex;align-items:center;gap:2px;font-size:4px;line-height:7px;color:var(--mute)}
+.mt .l span{flex:1}
+.mt .l b{color:var(--paper);font-weight:400}
+.mt .ic{width:6px;height:6px;flex:none}
+.mt .hr{width:7px;height:7px;flex:none}
+.mt .b{height:3px;background:#3b3049;border-radius:1px;overflow:hidden}
+.mt .b i{display:block;height:100%;background:var(--violet);transition:width .5s,background .5s}
+.mt .b i.low{background:var(--pink)}
+.mgap{height:1px}
+#pauseBtn{position:absolute;left:4px;top:4px;width:13px;height:13px;border-radius:2px;background:#1b1524;border:1px solid var(--line);display:none;place-items:center}
+#screen.ingame #pauseBtn{display:grid}
+#pauseBtn i{width:5px;height:5px;border-left:2px solid var(--paper);border-right:2px solid var(--paper)}
+#pauseBtn:hover,#pauseBtn:focus-visible{background:var(--paper);border-color:var(--paper);outline:none}
+#pauseBtn:hover i,#pauseBtn:focus-visible i{border-color:var(--ink)}
+#pause{position:absolute;inset:0;display:none;place-items:center;background:#0b0810f2}
+#pause.on{display:grid}
+.pz{display:grid;justify-items:center;gap:8px;text-align:center}
+.box.pzm{position:relative;padding:6px;display:grid;gap:2px;font-size:6px;min-width:150px}
+.pzm .op{width:100%}
+.pz p{font-size:5px;line-height:8px;color:var(--mute);margin:0}
+#toasts{position:absolute;left:21px;top:4px;width:150px;display:grid;gap:3px;pointer-events:none}
+.toast{background:#0b0810e0;border:1px solid #ffffff1f;border-radius:2px;padding:4px 6px 4px 4px;font-size:5px;line-height:8px;display:flex;gap:5px;align-items:center;animation:tin .2s cubic-bezier(.2,.8,.2,1)}
+.toast svg{width:9px;height:9px;flex:none}
+.toast .ic{width:9px;height:9px}
+@keyframes tin{from{transform:translateX(-10px);opacity:0}}
+</style>
+<div id="hud" class="off">
+  <div class="tr"><div id="hYear"></div><div class="cashrow"><span id="hDelta" class="out"></span><span id="hCash" class="out"></span></div><div id="hStars" aria-label="Studio Profile"></div><div id="hTier" class="out">NEUTRAL</div></div>
+  <div id="meters" aria-label="Relationships and game"></div>
+</div>
+<button id="pauseBtn" type="button" aria-label="Pause the game"><i></i></button>
+<div id="toasts" aria-live="polite"></div>
+
+<style>
+.box{position:absolute;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:4px;box-shadow:inset 0 0 0 1px var(--paper),inset 0 0 0 2px var(--ink),0 2px 4px #0006}
+#dlg{left:84px;right:4px;bottom:4px;height:60px;padding:8px 10px;font-size:6px;line-height:10px;display:none;cursor:pointer}
+#dlg.on{display:block}
+#dlg .who{position:absolute;top:-9px;left:6px;background:var(--ink);color:var(--paper);font-size:5px;line-height:5px;padding:3px 5px;border-radius:2px}
+#dlg .det{color:var(--sub);display:flex;gap:4px;align-items:baseline;margin-top:3px}
+#dlg .det .tri{background:var(--pinkd)}
+#dlg .more{position:absolute;right:8px;bottom:6px;width:6px;height:4px;background:var(--pinkd);clip-path:polygon(0 0,100% 0,50% 100%);animation:blink .8s steps(2) infinite}
+#dlg a{color:var(--pinkd)}
+#dlg .act{position:absolute;right:7px;bottom:6px;display:flex;gap:4px}
+@keyframes blink{50%{opacity:0}}
+.op{display:flex;align-items:center;gap:5px;text-align:left;white-space:nowrap;padding:1px 4px 1px 3px;border-radius:2px;color:var(--ink);line-height:11px}
+.op::before{content:"";width:4px;height:6px;flex:none;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);opacity:0}
+.op:hover,.op.cur,.op:focus-visible{background:var(--ink);color:var(--paper)}
+.op:hover::before,.op.cur::before,.op:focus-visible::before{opacity:1}
+.op:disabled{opacity:.35;cursor:default;background:none;color:var(--ink)}
+.op:disabled::before{opacity:0}
+.op.sm{font-size:5px;line-height:9px;border:1px solid var(--ink)}
+#menu{right:4px;bottom:68px;padding:9px 8px 6px;font-size:6px;line-height:12px;display:none;min-width:120px;max-width:250px}
+#menu.on{display:block}
+#menu .op{width:100%}
+#menu.top{top:4px;bottom:auto;right:auto;left:50%;transform:translateX(-50%)}
+#tbar{position:absolute;left:6px;right:6px;top:3px;height:2px;background:#e4d8e2;border-radius:1px}
+#tbar b{display:block;height:100%;background:var(--pinkd);border-radius:1px}
+#dlg #tnum{left:auto;right:6px}
+#menu.top #tnum{display:none}
+#tnum{position:absolute;left:6px;top:-9px;background:var(--pinkd);color:var(--paper);font-size:5px;line-height:5px;padding:3px 4px;border-radius:2px}
+.sub{font-size:5px;line-height:9px;color:var(--sub)}
+#dlg.choice{height:auto;min-height:60px;cursor:default;padding:10px 9px 7px}
+#dlg .q{margin:0 1px 4px}
+.opts{display:grid;gap:1px}
+.opt{display:grid;grid-template-columns:4px 104px 1fr;gap:0 6px;align-items:start;width:100%;text-align:left;padding:3px 5px;border-radius:2px;color:var(--ink)}
+.opt::before{content:"";width:4px;height:6px;margin-top:2px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);opacity:0}
+.opt b{font-weight:400;font-size:6px;line-height:10px}
+.opt .dt{display:grid;gap:1px;font-size:5px;line-height:8px;color:var(--sub);padding-top:1px}
+.opt.cur,.opt:focus-visible{background:var(--ink);color:var(--paper);outline:none}
+.opt.cur::before,.opt:focus-visible::before{opacity:1}
+.opt.cur .dt,.opt:focus-visible .dt{color:#d8cde2}
+.pc{display:flex;gap:4px;align-items:baseline}
+.pc i{flex:none;width:5px;height:5px}
+.pro{color:#6c5bb0;background:linear-gradient(currentColor,currentColor) center/5px 1px no-repeat,linear-gradient(currentColor,currentColor) center/1px 5px no-repeat}
+.con{color:#a8557e;background:linear-gradient(currentColor,currentColor) center/5px 1px no-repeat}
+.opt.cur .pro{color:var(--violet)}.opt.cur .con{color:var(--pink)}
+#dlg .spec{margin:1px 1px 4px}
+.outlook{margin:0 1px;font-size:5px;line-height:8px;color:var(--sub);display:grid;gap:1px}
+.outlook .risk,.outlook .ok{display:flex;gap:4px;align-items:baseline}
+.outlook .risk{color:var(--pinkd)}.outlook .ok{color:#6c5bb0}
+.outlook .risk::before,.outlook .ok::before{content:"";flex:none;width:4px;height:5px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+#dlg.choice .act{position:static;display:flex;justify-content:flex-end;margin-top:2px}
+.big{font-size:14px;line-height:18px}
+.arrow{width:14px;height:14px;display:grid;place-items:center;border:1px solid var(--ink);border-radius:2px}
+.arrow i{width:5px;height:7px;background:var(--ink);clip-path:polygon(100% 0,0 50%,100% 100%)}
+.arrow.r i{clip-path:polygon(0 0,100% 50%,0 100%)}
+.arrow:hover,.arrow:focus-visible{background:var(--ink)}
+.arrow:hover i,.arrow:focus-visible i{background:var(--paper)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;background:transparent;margin:4px 0 2px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:#d9cbd6;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7px;height:9px;margin-top:-3px;background:var(--ink);border-radius:1px}
+input[type=range]::-moz-range-track{height:3px;background:#d9cbd6;border-radius:2px}
+input[type=range]::-moz-range-thumb{width:7px;height:9px;background:var(--ink);border:0;border-radius:1px}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;font-size:5px;line-height:8px}
+.spec .k{color:var(--sub)}
+.spec .v{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:1px 2px;border-radius:2px}
+.spec .v.cur{background:#eadbe5}
+.spec .v span{flex:1;text-align:center;white-space:nowrap}
+.spec .arrow{width:9px;height:9px}
+.spec .arrow i{width:3px;height:5px}
+</style>
+<div id="menu" class="box" aria-label="Choices"></div>
+<div id="dlg" class="box" aria-live="polite"></div>
+
+<style>
+#banner{position:absolute;inset:0;display:none;place-items:center;text-align:center;background:#0b0810b8;pointer-events:none}
+#banner.on{display:grid;animation:bin .35s cubic-bezier(.2,.8,.2,1)}
+#banner .in{display:grid;gap:3px;justify-items:center}
+#banner .ch{font-size:6px;color:var(--mute);margin-top:2px}
+#banner p{margin:5px 0 0;font-size:6px;line-height:11px;max-width:300px}
+#banner small{font-size:4.5px;color:var(--mute)}
+#banner small a{color:var(--mute);pointer-events:auto}
+@keyframes bin{from{opacity:0;transform:scale(1.08)}}
+#page{position:absolute;inset:0;display:none;overflow:hidden}
+#page.on{display:block}
+</style>
+<div id="banner" role="status"></div>
+<div id="page"></div>
+<div id="pause" role="dialog" aria-modal="true" aria-label="Paused"><div class="pz"><div id="pTitle"></div><div class="box pzm"><button class="op" type="button" id="presume">Resume</button><button class="op" type="button" id="ptimer">Decision timers: On</button></div><p>Press Esc or P to pause and resume.</p></div></div>
+</div>
+<p id="turn">Turn your phone sideways for a full-screen game.</p>
+
+<style>
+.title{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;gap:10px}
+.logo{display:grid;justify-items:start;transform:rotate(-3deg)}
+.logo .l2{margin-left:18px;margin-top:-4px}.logo .l3{margin-left:6px;margin-top:-4px;display:flex;align-items:end;gap:6px}
+.gta{position:relative;padding:4px 16px;color:var(--paper);pointer-events:auto}
+.gta::before{content:"";position:absolute;inset:0;background:var(--pink);clip-path:polygon(7% 0,100% 6%,93% 100%,0 92%);opacity:0;transform:scaleX(.8);transition:opacity .15s,transform .2s cubic-bezier(.2,.8,.2,1)}
+.gta:hover::before,.gta:focus-visible::before{opacity:1;transform:none}
+.gta:focus-visible{outline:none}
+.gta .pd{position:relative}
+.gta{flex:none}
+.copy{position:absolute;left:0;right:0;bottom:6px;margin:0;text-align:center;font-size:5px;line-height:8px;color:#d9cfe3}
+.namer{left:56px;right:56px;top:46px;padding:12px 14px 10px;font-size:6px;line-height:10px;display:grid;gap:7px}
+.namer label{display:block}
+.field{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--ink);padding:2px 0}
+.field:focus-within{border-color:var(--pinkd)}
+.field input:focus-visible{outline:none}
+.field input{flex:1;border:0;background:transparent;font-size:10px;line-height:14px;color:var(--ink);padding:0}
+.field input::placeholder{color:#b6a7b8}
+.count{font-size:5px;color:var(--sub);white-space:nowrap}
+.end{position:absolute;inset:0;padding:8px 10px;background:#0f0b15;color:var(--paper);font-size:5px;line-height:8px}
+.end .hd{display:grid;gap:2px;margin-bottom:5px}
+.end .src,.src{font-size:4.5px;line-height:7px;color:var(--mute)}
+.src a,.end a{color:var(--mute)}
+.next{position:absolute;right:6px;bottom:5px;padding:2px 6px;font-size:6px;color:var(--paper);display:flex;gap:5px;align-items:center;border-radius:2px}
+.next::after{content:"";width:4px;height:6px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.next:hover,.next:focus-visible{background:var(--paper);color:var(--ink);outline:none}
+.rollbox{position:absolute;left:10px;right:10px;top:34px;bottom:22px;overflow:hidden;text-align:center;mask-image:linear-gradient(transparent,#000 15%,#000 85%,transparent)}
+.roll{position:absolute;left:0;right:0;top:100%;display:grid;gap:3px;font-size:6px;line-height:9px;animation:roll linear infinite}
+.roll .kept{color:var(--violet);margin-top:10px}
+.rollbox.low{top:62px}
+.end .hd .kept{color:var(--violet)}
+.roll .h{color:var(--pink);margin-top:8px}
+.roll .g{color:#6d6478;text-decoration:line-through}.roll em{display:inline-block;color:var(--pink);font-style:normal;margin-left:4px}
+@keyframes roll{to{transform:translateY(calc(-100% - 160px))}}
+.end.tl{display:flex;flex-direction:column}
+.track{position:relative;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;margin:0 -10px 18px;cursor:grab;scrollbar-width:none;touch-action:pan-x}
+.track::-webkit-scrollbar{display:none}
+.track.grab{cursor:grabbing}
+.track:focus-visible{outline:none}
+.pxbar{position:absolute;left:10px;bottom:6px;display:flex;align-items:center;gap:3px}
+.pxbar .arrow{width:11px;height:11px;border-color:var(--paper);border-radius:0}
+.pxbar .arrow i{width:3px;height:5px;background:var(--paper)}
+.pxbar .arrow:hover,.pxbar .arrow:focus-visible{background:var(--paper);outline:none}
+.pxbar .arrow:hover i,.pxbar .arrow:focus-visible i{background:var(--ink)}
+.pxtrack{position:relative;width:150px;height:11px;border:1px solid var(--paper);background:repeating-linear-gradient(90deg,#3b3049 0 4px,#0f0b15 4px 6px) 2px 2px/calc(100% - 4px) 5px no-repeat;cursor:pointer;touch-action:none}
+.pxtrack b{position:absolute;top:2px;height:5px;margin-left:2px;max-width:calc(100% - 4px);background:repeating-linear-gradient(90deg,var(--pink) 0 4px,transparent 4px 6px)}
+#tlPos{font-size:4.5px;color:var(--mute);margin-left:4px;white-space:nowrap}
+.rail{position:relative;height:100%;margin:0 10px;user-select:none}
+.rail::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:repeating-linear-gradient(90deg,#a8557e 0 3px,transparent 3px 5px)}
+.step{position:absolute;top:50%;width:140px}
+.step .dot{position:absolute;left:0;top:-3px;width:7px;height:7px;background:var(--pink);box-shadow:0 0 0 1px #0f0b15,0 0 0 2px var(--pink)}
+.card .yr{display:block;font-style:normal;font-size:4.5px;line-height:6px;color:var(--pink);margin-bottom:1px}
+.step .card{position:absolute;left:0;width:140px;border:1px solid var(--line);background:#171121;border-radius:2px;padding:4px 5px}
+.step.up .card{bottom:8px}.step.dn .card{top:8px}
+.step .card::before{content:"";position:absolute;left:3px;width:1px;height:8px;background:#a8557e}
+.step.up .card::before{top:100%}.step.dn .card::before{bottom:100%}
+.card b{display:block;font-weight:400;color:var(--paper);font-size:5px;line-height:8px;margin-bottom:2px}
+.card span{display:block;color:var(--mute);font-size:4.5px;line-height:7px}
+.step.fin .card{border-color:var(--pink)}.step.fin .card b{color:var(--pink)}
+.hint{position:absolute;left:10px;bottom:7px;margin:0;display:flex;align-items:center;gap:3px;font-size:4.5px;color:var(--mute)}
+.hint i{width:4px;height:6px;background:currentColor;clip-path:polygon(100% 0,0 50%,100% 100%)}
+.hint i.r{clip-path:polygon(0 0,100% 50%,0 100%);margin-right:3px}
+.lead{margin:0 0 2px;font-size:6px;line-height:10px;color:var(--paper)}
+.lead2{margin:0 0 5px;font-size:5px;line-height:8px;color:var(--mute);max-width:330px}
+.leg .per{color:var(--mute)}
+.leg{display:flex;gap:2px 10px;flex-wrap:wrap;font-size:5px;line-height:8px;margin:0 0 4px}
+.you{display:flex;gap:3px;align-items:center;font-size:4.5px;line-height:6px;color:var(--pink);margin-bottom:1px}
+.you i{width:6px;height:4px;background:currentColor;clip-path:polygon(0 0,100% 0,50% 100%);margin-left:-1px}
+.leg span{display:flex;gap:4px;align-items:center}
+.leg i{width:6px;height:4px;display:block}
+#wf{width:363px;height:87px;display:block;image-rendering:pixelated}
+.fin2{position:absolute;inset:0;background:#0f0b15;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;gap:8px 14px;padding:12px 18px 10px}
+.fin2 .t{grid-column:1/-1;justify-self:center}
+.prof{display:grid;justify-items:center;align-content:center;gap:6px;border:1px solid var(--line);border-radius:3px;padding:8px 12px}
+.prof>span{font-size:5px;color:var(--mute);line-height:8px}
+.prof .stars{display:flex;gap:3px}.prof .stars svg{width:16px;height:16px}
+.scale{position:relative;width:100%;margin-top:2px}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;height:4px}
+.seg i:nth-child(1){background:#e283ad}.seg i:nth-child(2){background:#a8557e}.seg i:nth-child(3){background:#4a3f59}.seg i:nth-child(4){background:#7c6fb0}.seg i:nth-child(5){background:#a796dd}
+.scale>b{position:absolute;top:-4px;width:6px;height:12px;margin-left:-3px;background:var(--paper);border:1px solid var(--ink);border-radius:1px}
+.ends{display:flex;justify-content:space-between;font-size:4px;line-height:6px;color:var(--mute);margin-top:4px}
+.rel{display:grid;gap:4px;align-content:center}
+.rel .gap{height:2px}
+.rr .l{display:flex;align-items:center;gap:4px;font-size:5px;line-height:9px;color:var(--mute)}
+.rr .l span{flex:1;color:var(--paper)}
+.rr .ic{width:8px;height:8px;flex:none}.rr .hr{width:9px;height:9px;flex:none}
+.rr em{font-style:normal;color:var(--mute);min-width:56px;text-align:right}
+.rr .b{height:5px;background:#2a2136;border-radius:1px;overflow:hidden;margin-top:1px}
+.rr .b i{display:block;height:100%;background:var(--violet)}
+.rr .b i.low{background:var(--pink)}
+.fin2 .foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fin2 .q{font-size:6px;line-height:10px;margin:0;max-width:220px}
+.web{position:absolute;inset:0;background:#1d1a22;color:#d8d3df;font-size:5px;line-height:8px;display:grid;grid-template-rows:16px 16px 1fr}
+.web .bar{display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#141217;border-bottom:1px solid #2c2833}
+.web .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:6px 8px 64px;align-content:start}
+.web .t{height:30px;border-radius:2px;background:#2b2731;display:grid;place-items:center;position:relative;color:#8d8697;font-size:6px}
+.web .t.host{grid-column:span 2;background:#36303f;color:#d8d3df;box-shadow:0 0 0 1px #8f86a3}
+.web .t svg{position:absolute;right:2px;bottom:2px;width:6px;height:6px}
+.web .t small{position:absolute;left:3px;bottom:2px;font-size:4px;color:#9b94a6}
+.web .ctl{display:flex;justify-content:center;gap:10px;align-items:center;background:#141217;border-bottom:1px solid #2c2833;color:#8d8697;font-size:4px}
+.web .ctl span{display:flex;gap:3px;align-items:center}
+.web .ctl svg{width:7px;height:7px}
+.web .live{color:var(--pink)}
+</style>
+
+<script>
+/*MODEL*/
+</script>
+<script>
+const PD = /*PD*/;
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
+const usd = n => '$' + fmt(n);
+const LW = 384, LH = 216;
+const scr = $('#screen'), cv = $('#cv'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+function fit() { const k = Math.min(innerWidth / LW, innerHeight / LH); scr.style.transform = `translate(-50%,-50%) scale(${k})`; }
+addEventListener('resize', fit); fit();
+
+// ---------- Pricedown: pre-rendered words only, never a font file ----------
+const PDL = { t1: 'Gamedevs', t2: 'Trynnabe', t3: 'Alive', t4: 'XXVI', startgame: 'Start Game', restart: 'Restart Game', credits: 'The Credits', path: 'How You Got Here', office: 'The Empty Office', decided: 'Corporate Decided', m_found: 'Ground Floor', m_pitch: 'Board Games', m_show: 'Smoke and Mirrors', m_squeeze: 'Mute All Participants', m_holiday: 'Silent Night Shift', m_launch: 'Day One Patch', e_sequel: 'Sequel Greenlit', e_loved: 'Loved, Then Closed', e_downsized: 'Downsized', e_broken: 'Broken Launch', e_shutdown: 'Shut Down', e_cancelled: 'Cancelled', e_money: 'Out of Money', tier_fav: "Players' Favorite", tier_resp: 'Respected', tier_neu: 'Neutral', tier_q: 'Questionable', tier_irr: 'Irredeemable', e_hit: 'Record Breaker', e_next: 'Next Game Greenlit', paused: 'Paused' };
+function pd(key, h, fill, stroke = '#1b1524', first) {
+  const v = PD[key]; const [x, y, w, hh] = v.vb; const W = (h * w / hh).toFixed(1);
+  return `<svg class="pd" viewBox="${x} ${y} ${w} ${hh}" width="${W}" height="${h}" role="img" aria-label="${esc(PDL[key] || key.slice(1))}"><path d="${v.d}" fill="${fill}" stroke="${stroke}" stroke-width="${(hh * 0.085).toFixed(0)}" stroke-linejoin="round" paint-order="stroke"/>${first && v.d0 ? `<path d="${v.d0}" fill="${first}"/>` : ''}</svg>`;
+}
+
+// ---------- palettes (4 colours per chapter, muted dusk neon) and sprites ----------
+const PAL = {
+  title: ['#f2c6d8', '#a8698f', '#45285a', '#150e21'],
+  found: ['#f6ece8', '#d8b4bd', '#8c6383', '#28192f'],
+  pitch: ['#eeeef5', '#aba8c8', '#5d5986', '#1c1a31'],
+  show: ['#f9e2ec', '#cf7ea6', '#6a3d76', '#1c0f27'],
+  squeeze: ['#e8e5ea', '#ada7b5', '#5f586a', '#201d26'],
+  holiday: ['#d9d6f3', '#8077c0', '#3b3576', '#120f29'],
+  launch: ['#fbe8f0', '#e1a0bf', '#87528c', '#26162d'],
+  dark: ['#a8a3ae', '#625d6a', '#2f2b35', '#0e0c11']
+};
+const SPR = {
+  person: ['......3333......', '....33333333....', '...3333333333...', '...3300000033...', '...3030000303...', '...3000000003...', '....30033003....', '.....300003.....', '....31111113....', '...3111111113...', '..311311113113..', '..300311113003..', '....31111113....', '....32222223....', '....323..323....', '....33...33.....'],
+  exec: ['......3333......', '....33333333....', '...3333333333...', '...3300000033...', '...3030000303...', '...3000000003...', '....30000003....', '.....300003.....', '....33300333....', '...3322002233...', '..332220222233..', '..300222022003..', '....32220223....', '....32222223....', '....323..323....', '....33...33.....'],
+  fan: ['..3333..', '.333333.', '.333333.', '..3333..', '.222222.', '22222222', '22222222', '22222222'],
+  seat: ['....3333....', '...333333...', '...333333...', '....3333....', '.2222222222.', '222222222222', '222222222222', '.2222222222.'],
+  chair: ['.222222.', '23333332', '23333332', '.222222.']
+};
+let P = PAL.title;
+function spr(name, x, y, map, scale = 1) {
+  const rows = SPR[name];
+  for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) {
+    const c = rows[j][i]; if (c === '.') continue;
+    ctx.fillStyle = P[map && map[c] !== undefined ? map[c] : +c]; ctx.fillRect(x + i * scale, y + j * scale, scale, scale);
+  }
+}
+const R = (x, y, w, h, i) => { ctx.fillStyle = typeof i === 'number' ? P[i] : i; ctx.fillRect(x | 0, y | 0, w | 0, h | 0); };
+const box = (x, y, w, h, fill, line) => { R(x, y, w, h, line); R(x + 1, y + 1, w - 2, h - 2, fill); };
+function txt(s, x, y, i, size = 8, align = 'left') { ctx.font = `${size}px "Press Start 2P", monospace`; ctx.textAlign = align; ctx.textBaseline = 'top'; ctx.fillStyle = typeof i === 'number' ? P[i] : i; ctx.fillText(s, x, y); }
+
+// ---------- content ----------
+const FIRST = ['Maya','Dev','Lena','Sam','Priya','Jonah','Aiko','Mateo','Zara','Omar','Ines','Kofi','Hana','Luca','Noor','Diego','Yara','Felix','Amara','Ravi','Sofia','Kai','Leila','Tomas','Nia','Arjun','Elif','Marco','June','Tariq','Mei','Hugo','Ada','Jae','Rosa','Ezra','Lin','Bea','Idris','Clara','Malik','Yuki','Pablo','Freya','Sanjay','Olu','Vera','Theo','Asha','Ken','Mira','Emre','Lola','Ike','Rafa','Dana','Wren','Nadia','Bo'];
+const LAST = 'ABCDEFGHIJKLMNOPRSTVWYZ';
+const ROLES = ['Programmer','Artist','Game designer','QA tester','Producer','Animator','Writer','Sound designer','Community manager','UI artist','Tech artist','Level designer'];
+const NAMES = ['Lantern Bay', 'Pixel Pickle', 'Moth & Lamp', 'Big Snack', 'Quiet Rocket', 'Gravy Boat', 'Night Shift', 'Paper Crane', 'Tiny Volcano', 'Second Lunch'];
+const SRC = {
+  gdc: ['GDC 2026 State of the Industry', 'https://gdconf.com/article/gdc-2026-state-of-the-game-industry-reveals-impact-of-layoffs-generative-ai-and-more/'],
+  pcg: ['PC Gamer on the GDC 2026 survey', 'https://www.pcgamer.com/gaming-industry/one-third-of-us-games-industry-workers-were-laid-off-in-the-last-2-years-gdc-survey-says'],
+  wcc: ['Wccftech on the GDC 2026 survey', 'https://wccftech.com/i-cant-fully-trust-anywhere-now-gdc-reports-1-in-4-devs-have-been-laid-off-in-last-2-years/amp/'],
+  hush: ['HushCrasher', 'https://hushcrasher.substack.com/p/how-much-does-it-cost-to-make-a-video'],
+  hush2: ['GameDev Reports on HushCrasher', 'https://gamedevreports.substack.com/p/hushcrasher-games-budgets-and-did'],
+  steam: ['Game World Observer', 'https://gameworldobserver.com/2025/11/10/the-budget-for-80-of-games-released-on-steam-since-2022-does-not-exceed-one-million-dollars-analytics'],
+  co33: ['GamesRadar', 'https://www.gamesradar.com/games/rpg/for-the-price-of-one-marvels-spider-man-2-you-could-make-roughly-30-clair-obscur-expedition-33s-as-developer-reveals-2025s-indie-darling-cost-less-than-usd10-million-to-make'],
+  concord: ['Engadget', 'https://www.engadget.com/gaming/playstation/sony-pulls-the-plug-on-concord-and-shuts-down-firewalk-studios-180321212.html'],
+  nms: ['Club386', 'https://www.club386.com/no-mans-sky-hello-games-redemption-story/'],
+  nms5: ['PC Gamer', 'https://www.pcgamer.com/au/five-years-later-no-mans-sky-finally-has-positive-steam-reviews/'],
+  bf2: ['TechRadar', 'https://techradar.com/news/star-wars-battlefront-2-microtransactions-have-been-pulled-for-now'],
+  igda: ['IGDA 2015 survey', 'https://igda.org/?p=3341'],
+  aliens: ['PCGamesN', 'https://www.pcgamesn.com/aliens-colonial-marines/sega-plan-pay-125m-escape-aliens-colonial-marines-false-advertising-lawsuit'],
+  layoffs: ['Tech Insider (ASGC tracker)', 'https://tech-insider.org/game-industry-layoffs-10977-pass-all-2025-asgc-tracker-2026/'],
+  tweak: ['TweakTown (ASGC tracker)', 'https://www.tweaktown.com/news/114442/games-industry-layoffs-hit-10-977-in-2026-already-surpassing-all-of-2025-with-months-to-go/index.html'],
+  workforce: ['GamesBeat', 'https://gamesbeat.com/how-many-people-work-in-the-game-industry-two-different-views'],
+  gb: ['GamesBeat', 'https://gamesbeat.com/?p=313759'],
+  embracer: ['GameSpot', 'https://gamespot.com/articles/embracer-canceled-29-games-and-laid-off-1400-people-in-just-the-last-six-months/1100-6521108/'],
+  iwata: ['CNBC', 'https://www.cnbc.com/2024/02/13/nintendo-ceo-once-halved-salary-to-prevent-layoffs-why-thats-uncommon.html'],
+  idsw: ['Game Developer', 'https://www.gamedeveloper.com/production/-good-work-is-not-going-to-save-your-job-at-this-company-laid-off-xbox-devs-condemn-microsoft'],
+  idsw2: ['Windows Central', 'https://windowscentral.com/gaming/zenimax-bethesda/the-future-of-id-software-now-under-xbox-the-legendary-doom-studio-speaks'],
+  cp77: ['NPR', 'https://www.npr.org/2020/12/18/947954910/after-a-swarm-of-bugs-sony-pulls-cyberpunk-2077-from-the-playstation-store'],
+  totk: ['Anime News Network', 'https://animenewsnetwork.com/news/2023-05-18/the-legend-of-zelda-tears-of-the-kingdom-game-sells-over-10-million-units-worldwide-in-1st-3-days/.198210'],
+  mindseye: ['Kotaku', 'https://kotaku.com/mindseye-layoffs-refunds-steam-reviews-gta-everywhere-1851784902'],
+  mindseye2: ['TechRadar', 'https://www.techradar.com/gaming/build-a-rocket-boy-confirms-it-has-begun-the-redundancy-process-following-mindseyes-disastrous-launch'],
+  lost: ['Game Developer', 'https://gamedeveloper.com/business/ubisoft-s-prince-of-persia-lost-crown-team-reportedly-disbanded-after-disappointing-sales'],
+  lostpc: ['PC Gamer', 'https://www.pcgamer.com/games/action/ubisoft-made-a-good-prince-of-persia-game-so-of-course-its-disbanded-the-team-shortly-after-release'],
+  pd: ['Game Informer', 'https://gameinformer.com/2025/07/02/microsoft-lays-off-thousands-of-employees-cancels-perfect-dark-everwild-and-more-xbox'],
+  balatro: ['Game Developer', 'https://gamedeveloper.com/business/balatro-sells-5-million-copies-after-end-of-year-spike'],
+  silksong: ['TweakTown', 'https://www.tweaktown.com/news/107591/hollow-knight-silksong-hits-half-a-million-concurrent-players-in-24-hours/index.html'],
+  spidey: ['Sony Interactive', 'https://sonyinteractive.com/en/?p=3007164'],
+  halo: ['GameSpot', 'https://gamespot.com/articles/halo-infinite-wont-include-campaign-co-op-and-forge-at-launch-343-says/1100-6495403/'],
+  helldivers: ['GameSpot', 'https://www.gamespot.com/articles/helldivers-2-is-fastest-selling-playstation-game-ever/1100-6523423/'],
+  skull: ['Den of Geek', 'https://www.denofgeek.com/games/skull-and-bones-reviews-reactions-delays/'],
+  tango: ['TechRadar', 'https://www.techradar.com/gaming/microsoft-is-closing-multiple-studios-including-hi-fi-rush-developer-tango-gameworks-and-redfall-creator-arkane-austin'],
+  hades: ['Film Stories', 'https://filmstories.co.uk/gaming/hades-interview-were-holding-nothing-back/'],
+  supergiant: ['Yahoo Tech', 'https://tech.yahoo.com/gaming/articles/hades-2-dev-choose-next-121000871.html'],
+  ragnarok: ['Gematsu', 'https://gematsu.com/2022/11/god-of-war-ragnarok-sold-5-1-million-units-in-first-week-becomes-fastest-selling-first-party-launch-game-in-playstation-history'],
+  gta6: ['Bleacher Report', 'https://bleacherreport.com/articles/25535749-gta-vi-shatters-records-historic-1st-day-sales-after-highly-anticipated-launch'],
+  larian: ['Game Developer', 'https://gamedeveloper.com/business/larian-is-moving-on-from-baldur-s-gate-3-no-sequel-or-expansion-in-development'],
+  erdtree: ['Bandai Namco', 'https://www.bandainamcoent.com/news/elden-ring-shadow-of-the-erdtree-dlc-surpasses-5-million-units-sold-after-three-days'],
+  hades2: ['Supergiant Games', 'https://supergiantgames.com/blog/hades2-announced/']
+};
+const ZONES = [[20, 'Small indie', 'Enough for a small, focused game.'], [60, 'Indie', 'Room for a focused or mid-size game.'], [150, 'AA', 'Fast on most games, but costly to run.'], [300, 'AAA', 'Needed to finish a huge game on time.']];
+const zone = n => ZONES.find(z => n <= z[0]);
+const SPECROWS = [
+  ['gfx', 'Graphics', [['2d', '2D'], ['3d', '3D'], ['open', '3D open world']]],
+  ['len', 'Length', [['short', 'Short, 8 hours'], ['std', 'Standard, 15 hours'], ['long', 'Long, 30+ hours']]],
+  ['voice', 'Dialogue', [['text', 'Text only'], ['voice', 'Full voice acting']]],
+  ['online', 'Online', [['solo', 'Single-player'], ['coop', 'Online co-op'], ['live', 'Live service']]]
+];
+const SHORT = { '2d': '2D', '3d': '3D', open: 'open world', short: '8h', std: '15h', long: '30h+', text: 'text', voice: 'voiced', solo: 'solo', coop: 'co-op', live: 'live service' };
+const specLabel = sp => ['gfx', 'len', 'voice', 'online'].map(k => SHORT[sp[k]]).join(', ');
+const SCOPE = { indie: 'Indie-sized game', aa: 'AA-sized game', aaa: 'AAA-sized game' };
+// real-world cases for the decision tree, keyed by decision and value
+const CASE = {
+  funding: { pub: ['Bigger and older studios tend to be acquired; new indies tend to close.', 'gdc'], self: ['Self-publishing costs about 22% less than working with a publisher.', 'hush'] },
+  scope: { indie: ['80% of Steam games released since 2022 cost under $1M to make.', 'steam'], aa: ['Voice acting adds about 70% to a budget; 3D adds about 32%.', 'hush'], aaa: ['AAA budgets rose about 224% between 2015 and today.', 'hush2'], live: ['Concord, an online shooter, went offline two weeks after launch.', 'concord'] },
+  money: { one: ["No Man's Sky never sold paid DLC: its updates were free.", 'nms'], cos: ['No single case: a common middle ground (+10% revenue, estimate).', null], box: ['Battlefront II: EA pulled paid loot boxes after a player revolt.', 'bf2'] },
+  showcase: { honest: ["No Man's Sky's backlash came from promising more than it shipped.", 'nms5'], polish: ['62% of developers report crunch; half work 60+ hour weeks.', 'igda'], fake: ['Aliens: Colonial Marines: Sega paid $1.25M over misleading demos.', 'aliens'] },
+  squeeze: { layoff: ["id Software's 2026 layoff call: cameras off, chat off, under a minute.", 'idsw'], shrink: ['Halo Infinite cut campaign co-op and Forge to make its launch, then added them later.', 'halo'], paycut: ["Nintendo's Satoru Iwata halved his pay rather than cut jobs.", 'iwata'] },
+  holiday: { ship: ['Cyberpunk 2077: pulled from the PlayStation Store, refunds offered.', 'cp77'], push: ['Of developers who crunch, about half work 60+ hours a week.', 'igda'], delay: ['Zelda: Tears of the Kingdom slipped a year, then sold 10M in 3 days.', 'totk'] },
+  launch: { fix: ["No Man's Sky turned its reviews positive after 17 free updates.", 'nms5'], blame: ["MindsEye's CEO called critics paid bots. Layoffs followed.", 'mindseye'], dlc: ['The Lost Crown got a paid DLC. Ubisoft still disbanded the team.', 'lostpc'],
+    sequel: ['After Hades, Supergiant made its first-ever sequel, Hades II.', 'hades2'], newip: ["After Baldur's Gate 3, Larian skipped DLC and a sequel to make something new.", 'larian'], expansion: ["Elden Ring's paid expansion sold 5 million copies in three days.", 'erdtree'] }
+};
+const LABEL = {
+  funding: { pub: 'Publisher deal', self: 'Self-published' },
+  money: { one: 'One price, nothing else', cos: 'Price plus cosmetic shop', box: 'Price plus mystery boxes' },
+  showcase: { honest: 'Showed an honest demo', polish: 'Crunched for the demo', fake: 'Showed a fake AI trailer' },
+  squeeze: { layoff: 'Laid off staff by webinar', shrink: 'Shrank the game', paycut: 'Leaders took a pay cut' },
+  holiday: { ship: 'Shipped for the holidays', push: 'Crunched to hit the date', delay: 'Delayed until ready' },
+  launch: { fix: 'Gave free fixes and updates', blame: 'Blamed a loud minority', dlc: 'Sold paid DLC right away', sequel: 'Started the sequel right away', newip: 'Pitched a brand-new game', expansion: 'Made a paid expansion' }
+};
+const ENDINGS = {
+  hit: ['Record Breaker', '#b8a9ec', 'GTA VI was delayed twice, then made $3.79 billion on its first day, a record for any entertainment launch.', 'gta6'],
+  next: ['Next Game Greenlit', '#b8a9ec', "After Baldur's Gate 3, Larian turned down a sequel and DLC to start a brand-new game.", 'larian'],
+  sequel: ['Sequel Greenlit', '#b8a9ec', 'Clair Obscur: Expedition 33 sold 3.3 million copies in 33 days with a core team of about 30.', 'co33'],
+  loved: ['Loved, Then Closed', '#e283ad', 'Prince of Persia: The Lost Crown scored 85 to 87 on Metacritic, missed its sales targets, and its team was disbanded.', 'lost'],
+  downsized: ['Downsized', '#e8c9d8', 'Two-thirds of people at AAA studios saw layoffs at their company in the past two years.', 'gdc'],
+  broken: ['Broken Launch', '#e283ad', 'MindsEye launched broken in 2025. More than 100 layoffs began within weeks.', 'mindseye2'],
+  shutdown: ['Shut Down', '#e283ad', 'Concord went offline two weeks after launch, and Sony closed Firewalk Studios.', 'concord'],
+  cancelled: ['Cancelled', '#e283ad', 'Perfect Dark was cancelled in 2025 and its studio, The Initiative, closed.', 'pd'],
+  money: ['Out of Money', '#e283ad', 'New indie studios are more likely to close; older ones tend to be acquired.', 'gdc']
+};
+const CHAPTERS = {
+  found: [2021, 'm_found', 'Lockdown sales are booming. Investors are calling. Everyone is hiring.', null],
+  pitch: [2022, 'm_pitch', 'About 8,500 game workers lose their jobs this year. Most studios are still growing.', 'gb'],
+  show: [2023, 'm_show', 'About 10,500 game workers lose their jobs this year.', 'layoffs'],
+  squeeze: [2024, 'm_squeeze', '15,631 game workers lose their jobs this year: the worst year on record.', 'layoffs'],
+  holiday: [2025, 'm_holiday', '9,197 game workers lose their jobs this year.', 'layoffs'],
+  launch: [2025, 'm_launch', 'Release day. Everything you decided is about to show.', null]
+};
+
+// A sequel's real-world case matches the size of the game you made
+const SEQUEL_CASE = {
+  indie: ['Team Cherry, three people, followed Hollow Knight with Silksong: over 500,000 players at once on day one.', 'silksong'],
+  aa: ['Clair Obscur: Expedition 33 sold 3.3 million copies in 33 days with a core team of about 30.', 'co33'],
+  aaa: ["Insomniac's Spider-Man sequel sold 2.5 million copies in its first 24 hours.", 'spidey']
+};
+const endInfo = e => e === 'sequel' && SEQUEL_CASE[S.size] ? [ENDINGS.sequel[0], ENDINGS.sequel[1], ...SEQUEL_CASE[S.size]] : ENDINGS[e];
+
+// ---------- state ----------
+let S, people, view, timersOn = true;
+function makePeople(n) {
+  let r = 7; const rand = () => (r = r * 16807 % 2147483647) / 2147483647;
+  return Array.from({ length: n }, () => ({ n: FIRST[Math.floor(rand() * FIRST.length)] + ' ' + LAST[Math.floor(rand() * LAST.length)] + '.', r: ROLES[Math.floor(rand() * ROLES.length)], s: 'here' }));
+}
+function fresh() { S = M.newState(); S.year = 2021; people = []; view = { scene: 'title', t: 0, preview: null, pick: null, cursor: 0, review: 0, shownReview: 0, launch: null, spec: null }; }
+fresh();
+
+// ---------- world drawing ----------
+function deskGrid(n, x0 = 14, y0 = 54, W = 356, H = 94) {
+  const cols = Math.max(1, Math.ceil(Math.sqrt(n * W / H))), rows = Math.max(1, Math.ceil(n / cols));
+  const c = Math.max(4, Math.floor(Math.min(W / cols, H / rows, 30)));
+  return { cols, rows, c, gx: Math.floor(x0 + (W - cols * c) / 2), gy: Math.floor(y0 + (H - rows * c) / 2) };
+}
+function drawDesk(x, y, c, p, i, night) {
+  const here = p.s === 'here', sel = view.pick && view.pick.set.has(i), cur = view.pick && view.pick.manual && view.cursor === i;
+  if (c >= 14) {
+    const sc = c >= 26 ? 2 : 1, dw = c - 3, dh = Math.max(5, Math.round(c * .36));
+    box(x + 1, y + 1, dw, dh, 0, 3);
+    const mw = Math.max(4, Math.round(dw * .5));
+    R(x + 1 + (dw - mw) / 2, y + 2, mw, Math.max(1, sc + 1), 3);
+    R(x + 1 + (dw - mw) / 2 + 1, y + 2 + sc + 1, mw - 2, 1, here && night ? 1 : 2);
+    R(x + 1 + (dw - mw * .7) / 2, y + dh - sc - 1, mw * .7, sc, 1);
+    const sx = x + 1 + (dw - 12 * sc) / 2, sy = y + dh + 1;
+    if (here) spr('seat', sx, sy, { 2: i % 3 === 0 ? 3 : 2 }, sc);
+    else if (p.s === 'laid') { box(x + dw - Math.round(c * .32), y + 2, Math.round(c * .3), dh - 3, 1, 3); R(x + dw - Math.round(c * .32), y + 4, Math.round(c * .3), 1, 2); spr('chair', sx + sc * 2, sy + sc, null, sc); }
+    else spr('chair', sx + sc * 5, sy + sc * 2, null, sc);
+  } else {
+    R(x, y, c - 1, Math.max(2, c * .5), here ? 0 : 2);
+    if (here) R(x + c / 2 - 1, y + c * .5, 2, 2, 3);
+    if (p.s === 'laid') R(x + 1, y, Math.max(1, c - 3), 1, 3);
+  }
+  if (sel) { ctx.strokeStyle = '#e283ad'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + c - 2, y + c - 2); ctx.moveTo(x + c - 2, y + 1); ctx.lineTo(x + 1, y + c - 2); ctx.stroke(); }
+  if (cur && (view.t / 300 | 0) % 2 === 0) { ctx.strokeStyle = '#f7f1f5'; ctx.strokeRect(x - .5, y - .5, c, c); }
+}
+function plants() { for (const px of [364]) { box(px + 2, 196, 12, 12, 2, 3); if (S.morale >= 40) { R(px + 3, 184, 4, 12, 3); R(px + 9, 182, 4, 14, 3); R(px + 6, 180, 4, 16, 2); } else { R(px, 192, 6, 2, 3); R(px + 10, 190, 6, 2, 3); } } }
+function drawOfficeRoom(opt = {}) {
+  const night = opt.night, cond = S.work ? M.condition(S) : 0;
+  R(0, 0, LW, LH, 1);
+  for (let y = 52; y < LH; y += 10) R(0, y, LW, 1, 2);
+  for (let y = 52, k = 0; y < LH; y += 10, k++) for (let x = (k % 2) * 24; x < LW; x += 48) R(x, y, 1, 10, 2);
+  R(0, 0, LW, 48, 0); R(0, 46, LW, 4, 2); R(0, 50, LW, 1, 3);
+  box(8, 6, 104, 36, night ? 3 : 1, 3); R(59, 6, 2, 36, 3);
+  if (night) for (let i = 0; i < 14; i++) R(12 + (i * 37) % 96, 9 + (i * 11) % 20, 1, 1, 0);
+  const fans = Math.round(Math.min(100, S.buzz) / 100 * 13);
+  for (let i = 0; i < fans; i++) spr('fan', 12 + i * 7.5, 33 - (i % 2) * 2, { 2: 2, 3: 3 });
+  box(120, 6, 32, 36, 0, 3); R(121, 7, 30, 8, 2);
+  txt(String(S.year), 136, 8, 0, 5, 'center');
+  txt(opt.cal || 'JAN', 136, 22, 3, 8, 'center');
+  const MX = 212, notes = S.work ? Math.round((100 - cond) / 8) : 0;
+  for (let i = 0; i < notes; i++) { const nx = MX - 8 + (i % 7) * 14, ny = i < 7 ? 1 : 41; box(nx, ny, 7, 6, 0, 2); }
+  box(MX, 8, 84, 32, 3, 3);
+  if (S.work) {
+    R(MX + 2, 10, 80, 28, cond > 60 ? 1 : 2); R(MX + 2, 30, 80, 8, cond > 60 ? 2 : 3); R(MX + 62, 14, 6, 6, 0);
+    if (cond > 35) R(MX + 20, 24, 4, 6, 0);
+    for (let i = 0; i < Math.round((100 - cond) / 14); i++) R(MX + 2, 11 + (i * 7) % 26, 80, 1, (view.t / 120 | 0) % 2 ? 0 : 3);
+    txt(cond + '%', MX + 4, 12, 0, 5);
+  } else txt('NO BUILD', MX + 42, 20, 1, 5, 'center');
+  if (opt.tv) { box(160, 6, 44, 36, 3, 3); R(162, 8, 40, 32, 1); spr('exec', 174, 12); }
+  plants();
+  const g = view.narrow ? deskGrid(people.length, 10, 54, 196, 94) : deskGrid(people.length);
+  people.forEach((p, i) => drawDesk(g.gx + (i % g.cols) * g.c, g.gy + Math.floor(i / g.cols) * g.c, g.c, p, i, night));
+  if (opt.snow) for (let i = 0; i < 18; i++) R(10 + (i * 53 + view.t / 40) % 100, 7 + (i * 29 + view.t / 25) % 34, 1, 1, 0);
+  if (view.npcs) { spr('exec', 290, 150); spr('person', 330, 150, { 1: 1, 2: 1 }); txt('PUBLISHER', 298, 142, 3, 4, 'center'); txt('INVESTOR', 338, 142, 3, 4, 'center'); }
+  if (opt.founder) spr('person', 184, 160, { 1: 2 });
+}
+function drawPreview(x, y, w, h) {
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  drawPreviewIn(x, y, w, h);
+  ctx.restore();
+}
+function drawPreviewIn(x, y, w, h) {
+  R(x, y, w, h, 0);
+  const sp = view.spec, k = view.preview;
+  if (k && ['one', 'cos', 'box'].includes(k)) {
+    if (k === 'one') txt('$', x + w / 2, y + 6, 3, 18, 'center');
+    if (k === 'cos') { R(x + w / 2 - 10, y + 8, 20, 14, 2); R(x + w / 2 - 16, y + 8, 6, 8, 2); R(x + w / 2 + 10, y + 8, 6, 8, 2); }
+    if (k === 'box') { box(x + w / 2 - 10, y + 6, 20, 18, 1, 3); txt('?', x + w / 2, y + 10, 3, 10, 'center'); }
+    txt({ one: 'ONE PRICE', cos: 'SKINS SHOP', box: 'MYSTERY BOX' }[k], x + w / 2, y + h - 10, 2, 5, 'center');
+    return;
+  }
+  if (!sp) { txt('YOUR NEXT GAME', x + w / 2, y + h / 2 - 3, 2, 5, 'center'); return; }
+  if (sp.gfx === '2d') { R(x, y + h - 8, w, 8, 2); R(x + 20, y + h - 18, 16, 4, 2); spr('fan', x + 40, y + h - 16, { 2: 1, 3: 3 }); R(x + w - 30, y + 6, 8, 8, 1); }
+  else if (sp.gfx === '3d') { for (let i = 0; i < 5; i++) { ctx.fillStyle = P[2]; ctx.beginPath(); ctx.moveTo(x + w / 2 - 2 - i * 14, y + h); ctx.lineTo(x + w / 2 - 1, y + 12); ctx.lineTo(x + w / 2 + 1, y + 12); ctx.lineTo(x + w / 2 + 2 + i * 14, y + h); ctx.fill(); } spr('person', x + w / 2 - 8, y + h - 18); }
+  else { for (let i = 0; i < 7; i++) { const mh = 8 + (i * 7) % 14; ctx.fillStyle = P[i % 2 ? 1 : 2]; ctx.beginPath(); ctx.moveTo(x + i * 22 - 6, y + h); ctx.lineTo(x + i * 22 + 10, y + h - mh - 10); ctx.lineTo(x + i * 22 + 26, y + h); ctx.fill(); } spr('fan', x + w / 2 - 4, y + h - 14, { 2: 3, 3: 3 }); }
+  if (sp.online === 'live') { R(x + w - 26, y + 3, 23, 8, 3); txt('LIVE', x + w - 14, y + 5, 0, 4, 'center'); }
+  if (sp.voice === 'voice') { R(x + 4, y + 4, 10, 6, 1); R(x + 6, y + 10, 2, 2, 1); }
+  txt(SCOPE[M.scopeOf(M.specWork(sp))].toUpperCase(), x + w / 2, y + 3, 3, 4, 'center');
+}
+function drawBoardroom() {
+  R(0, 0, LW, LH, 1);
+  for (let y = 66; y < LH; y += 6) for (let x = (y / 6 % 2) * 3; x < LW; x += 6) R(x, y, 1, 1, 2);
+  R(0, 0, LW, 62, 0); R(0, 60, LW, 3, 2);
+  box(8, 10, 56, 40, 1, 3); for (let i = 0; i < 5; i++) { const bh = 10 + (i * 13) % 22; R(11 + i * 10, 49 - bh, 8, bh, 2); }
+  box(150, 6, 144, 50, 3, 3); drawPreview(153, 9, 138, 44);
+  for (const ex of [118, 184, 250]) { R(ex - 2, 68, 20, 14, 3); spr('exec', ex, 72); }
+  ctx.fillStyle = P[3]; ctx.beginPath(); ctx.ellipse(192, 106, 124, 20, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = P[2]; ctx.beginPath(); ctx.ellipse(192, 105, 122, 18, 0, 0, 7); ctx.fill();
+  R(110, 98, 160, 2, 1); for (const px of [130, 176, 222]) R(px, 102, 12, 8, 0);
+  spr('person', 336, 120, { 1: 2 });
+  plants();
+}
+function drawStage() {
+  R(0, 0, LW, LH, 3);
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = P[2]; ctx.beginPath(); ctx.moveTo(40 + i * 100, 0); ctx.lineTo(10 + i * 100, 104); ctx.lineTo(70 + i * 100, 104); ctx.fill(); }
+  const X = 146, CX = X + 76, k = view.preview;
+  box(X - 2, 6, 156, 72, 3, 0); R(X, 8, 152, 68, k === 'fake' ? 1 : 2);
+  if (k === 'fake') { ctx.fillStyle = P[0]; ctx.beginPath(); for (let a = 0; a < 16; a++) { const r = a % 2 ? 12 : 30; ctx.lineTo(CX + Math.cos(a / 8 * Math.PI) * r, 42 + Math.sin(a / 8 * Math.PI) * r); } ctx.fill(); txt('EPIC!', CX, 38, 3, 7, 'center'); txt('AI', X + 148, 10, 3, 5, 'right'); }
+  else if (k === 'polish') { R(X, 56, 152, 20, 3); R(X + 16, 40, 30, 16, 1); R(X + 90, 30, 40, 26, 1); spr('person', CX - 16, 40, { 1: 0 }); R(X + 130, 14, 10, 10, 0); }
+  else if (k === 'honest') { R(X, 60, 152, 16, 3); R(X + 30, 50, 20, 10, 1); spr('fan', CX - 8, 50, { 2: 0, 3: 3 }); txt('PLAYABLE DEMO', CX, 12, 0, 5, 'center'); }
+  else txt('THE GAME AWARDS', CX, 38, 0, 5, 'center');
+  R(40, 92, 304, 6, 1); R(40, 98, 304, 14, 2);
+  txt(S.name.toUpperCase().slice(0, 22), 192, 102, 0, 5, 'center');
+  spr('person', 300, 76, { 1: 2 });
+  const fans = Math.round(10 + Math.min(100, S.buzz) * .5);
+  for (let i = 0; i < fans; i++) { const row = i % 4, col = i / 4 | 0, bob = (Math.floor(view.t / 220) + i) % 3 === 0 ? 1 : 0; spr('fan', 26 + col * 26 + row * 6, 118 + row * 10 - bob, { 2: 2, 3: row % 2 ? 2 : 3 }); }
+}
+function drawParty(final) {
+  R(0, 0, LW, LH, 1);
+  for (let y = 52; y < LH; y += 8) for (let x = (y / 8 % 2) * 8; x < LW; x += 16) R(x, y, 8, 8, 0);
+  R(0, 0, LW, 50, 0); R(0, 48, LW, 3, 2);
+  for (let i = 0; i < 24; i++) { ctx.fillStyle = P[i % 2 ? 2 : 1]; ctx.beginPath(); ctx.moveTo(i * 16, 2); ctx.lineTo(i * 16 + 16, 2); ctx.lineTo(i * 16 + 8, 10); ctx.fill(); }
+  box(112, 12, 160, 46, 3, 3);
+  if (final) txt({ hit: 'RECORD!', next: 'NEW GAME!' }[S.ending] || 'SEQUEL!', 192, 24, 1, 12, 'center');
+  else {
+    txt('REVIEWS', 124, 16, 0, 5); txt(String(view.shownReview | 0), 124, 26, view.shownReview >= 80 ? 1 : 0, 16);
+    const L = view.launch;
+    if (L) { txt('SALES', 186, 16, 0, 5); for (let i = 0; i < 40; i++) R(186 + (i % 10) * 8, 25 + (i / 10 | 0) * 7, 6, 5, i < L.filled ? 1 : 2); if (L.tape <= 40) { const tx = 186 + (L.tape % 10) * 8 - 1, ty = 25 + (L.tape / 10 | 0) * 7; R(tx, ty - 1, 1, 7, 0); } }
+  }
+  const n = Math.min(14, people.filter(p => p.s === 'here').length);
+  for (let i = 0; i < n; i++) { const jump = final && (Math.floor(view.t / 180) + i) % 2 ? 3 : 0; spr('person', 30 + (i % 7) * 48 + (i > 6 ? 22 : 0), 86 + (i > 6 ? 40 : 0) - jump, { 1: i % 3 === 0 ? 2 : 1 }); }
+  box(160, 150, 64, 20, 0, 3); R(176, 140, 32, 12, 2); R(190, 134, 4, 6, 1);
+  for (let i = 0; i < 40; i++) R((i * 97 + view.t / 12) % LW, (i * 53 + view.t / (8 + i % 5)) % LH, 2, 2, [0, 2, 3][i % 3]);
+}
+function drawTitle() {
+  const g = ctx.createLinearGradient(0, 0, 0, LH); g.addColorStop(0, P[3]); g.addColorStop(1, P[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, LW, LH);
+  for (let i = 0; i < 40; i++) R((i * 71) % LW, (i * 37) % 90, 1, 1, (view.t / 400 + i) % 5 < 1 ? 1 : 0);
+  ctx.fillStyle = P[1]; ctx.beginPath(); ctx.arc(318, 150, 40, Math.PI, 0); ctx.fill();
+  for (let i = 0; i < 5; i++) R(278, 120 + i * 6, 80, 2, 2);
+  let x = 0, k = 0;
+  while (x < LW) { const w = 24 + (k * 37) % 30, h = 46 + (k * 53) % 84; R(x, LH - h, w, h, 3); for (let yy = LH - h + 6; yy < LH - 8; yy += 9) for (let xx = x + 4; xx < x + w - 4; xx += 7) if ((xx * 7 + yy * 3 + k) % 6 < 2) R(xx, yy, 3, 4, (xx + yy + Math.floor(view.t / 700)) % 9 === 0 ? 0 : 1); x += w + 2; k++; }
+}
+function render(now) {
+  view.t = now || 0;
+  const sc = view.scene;
+  if (sc === 'title') { P = PAL.title; drawTitle(); }
+  else if (sc === 'found') { P = PAL.found; drawOfficeRoom({ cal: 'JAN', founder: true }); }
+  else if (sc === 'pitch') { P = PAL.pitch; drawBoardroom(); }
+  else if (sc === 'show') { P = PAL.show; drawStage(); }
+  else if (sc === 'squeeze') { P = PAL.squeeze; drawOfficeRoom({ tv: true, cal: 'MAR' }); }
+  else if (sc === 'holiday') { P = PAL.holiday; drawOfficeRoom({ tv: true, night: true, snow: true, cal: 'NOV' }); }
+  else if (sc === 'launch') { P = PAL.launch; drawParty(false); }
+  else if (sc === 'end') { if (['sequel', 'hit', 'next'].includes(S.ending)) { P = PAL.launch; drawParty(true); } else { P = PAL.dark; drawOfficeRoom({ night: true, cal: 'DEC' }); } }
+  requestAnimationFrame(render);
+}
+
+// ---------- pause-aware clock ----------
+let paused = false, clockT = 0, clockLast = performance.now();
+setInterval(() => { const n = performance.now(); if (!paused) clockT += n - clockLast; clockLast = n; }, 25);
+function sleep(ms) { return new Promise(r => { const end = clockT + ms; const iv = setInterval(() => { if (clockT >= end) { clearInterval(iv); r(); } }, 25); }); }
+
+// ---------- HUD ----------
+const boss = () => S.funding === 'self' ? 'INVESTORS' : 'CORPORATE';
+const bossName = () => S.funding === 'self' ? 'Investors' : 'Corporate';
+const bv = (one, many) => S.funding === 'self' ? many : one; // verb agreement: Corporate is, Investors are
+const ICON = {
+  corp: '<rect x="1" y="4" width="10" height="6" rx="1" fill="currentColor"/><rect x="4" y="2" width="4" height="2.5" rx=".5" fill="none" stroke="currentColor"/><rect x="1" y="6.5" width="10" height=".8" fill="#0b0810"/>',
+  gamers: '<rect x="1" y="4" width="10" height="5" rx="2.5" fill="currentColor"/><rect x="3" y="6" width="2" height="1" fill="#0b0810"/><rect x="3.5" y="5.5" width="1" height="2" fill="#0b0810"/><circle cx="8.5" cy="6" r=".7" fill="#0b0810"/><circle cx="7.5" cy="7.2" r=".7" fill="#0b0810"/>',
+  team: '<path d="M2 4h7v4a2.5 2.5 0 0 1-2.5 2.5h-2A2.5 2.5 0 0 1 2 8z" fill="currentColor"/><path d="M9 5h1a1.4 1.4 0 0 1 0 2.8H9" fill="none" stroke="currentColor"/>',
+  quality: '<path d="M6 1 7.3 4.7 11 6 7.3 7.3 6 11 4.7 7.3 1 6 4.7 4.7z" fill="currentColor"/>',
+  buzz: '<path d="M1.5 4.5h2.5l5-3v9l-5-3H1.5z" fill="currentColor"/><path d="M4 7.5l1 3h1.5L5.8 7.5" fill="currentColor"/>'
+};
+const ICOL = { corp: '#a796dd', gamers: '#e283ad', team: '#e6dcef', quality: '#f7f1f5', buzz: '#f7f1f5' };
+const icon = k => `<svg class="ic" viewBox="0 0 12 12" style="color:${ICOL[k]}" aria-hidden="true">${ICON[k]}</svg>`;
+const HEART = 'M6 10.8 1.6 6.5C.2 5.1.6 2.2 3.2 2.2c1.3 0 2.2.8 2.8 1.6.6-.8 1.5-1.6 2.8-1.6 2.6 0 3 2.9 1.6 4.3z';
+const mood = v => v < 30 ? 'Heartbroken' : v < 55 ? 'Lukewarm' : v < 80 ? 'Fond of you' : 'On fire';
+function heart(v) {
+  if (v < 30) return `<svg class="hr" viewBox="0 0 12 12" role="img" aria-label="${mood(v)}"><path d="${HEART}" fill="#6f4a63"/><path d="M6.3 3.4 5 6l1.8 1.3-1.2 2.9" fill="none" stroke="#0b0810" stroke-width="1.1"/></svg>`;
+  if (v >= 80) return `<svg class="hr" viewBox="0 0 12 12" role="img" aria-label="${mood(v)}"><path d="M1.8 5.5 2.6.9 4.6 3.6zM4.9 3.4 6 0l1.1 3.4zM7.4 3.6 9.4.9l.8 4.6z" fill="#f2a07b"/><path d="${HEART}" fill="#e283ad"/></svg>`;
+  return `<svg class="hr" viewBox="0 0 12 12" role="img" aria-label="${mood(v)}"><path d="${HEART}" fill="#e283ad"/></svg>`;
+}
+const pct = v => Math.max(0, Math.min(100, v));
+const REL = () => [['corp', bossName(), S.patience], ['gamers', 'Gamers', (S.profile + 100) / 2], ['team', 'Employees', S.morale]];
+const money = n => (n < 0 ? '-$' : '$') + fmt(Math.abs(n));
+function star(fill, crack, s = '#1b1524') { return `<svg viewBox="0 0 10 10"><path d="M5 .6l1.3 2.9 3.1.3-2.4 2 .8 3.1L5 7.3 2.2 8.9 3 5.8.6 3.8l3.1-.3z" fill="${fill}" stroke="${s}" stroke-width=".9"/>${crack ? `<path d="M4 2l2 2.5-1.5 1 1.5 2.5" stroke="${s}" stroke-width=".7" fill="none"/>` : ''}</svg>`; }
+const tierIdx = () => ({ Irredeemable: 1, Questionable: 2, Neutral: 3, Respected: 4, "Players' Favorite": 5 })[M.tier(S)];
+const stars = () => [1, 2, 3, 4, 5].map(i => i <= tierIdx() ? star(S.locked ? '#e283ad' : '#f7f1f5', S.locked) : star('#ffffff14', false, '#ffffff40')).join('');
+function meterRow(k, label, v, right) { return `<div class="mt"><div class="l">${icon(k)}<span>${esc(label.toUpperCase())}</span>${right}</div><div class="b"><i class="${v < 30 ? 'low' : ''}" style="width:${pct(v)}%"></i></div></div>`; }
+let lastCash = null;
+function hud() {
+  $('#hYear').innerHTML = pd('y' + S.year, 14, '#f7f1f5');
+  const funded = !!S.choices.funding, cash = funded ? M.cashLeft(S) : 0, c = $('#hCash');
+  c.textContent = funded ? money(cash) : ''; c.classList.toggle('neg', funded && cash < 0);
+  c.title = S.funding === 'self' ? 'Your savings' : "What is left of the publisher's budget";
+  if (funded && lastCash !== null && Math.abs(cash - lastCash) >= 1000) {
+    const d = $('#hDelta'); d.textContent = (cash > lastCash ? '+' : '-') + '$' + fmt(Math.abs(cash - lastCash));
+    d.className = cash > lastCash ? 'up' : 'down'; void d.offsetWidth; d.classList.add('show');
+  }
+  lastCash = funded ? cash : null;
+  $('#hStars').innerHTML = stars();
+  $('#hTier').textContent = M.tier(S).toUpperCase();
+  const q = S.work ? M.condition(S) : 0;
+  $('#meters').innerHTML = REL().map(([k, l, v]) => meterRow(k, l, v, heart(v))).join('') + '<div class="mgap"></div>' + meterRow('quality', 'Quality', q, `<b>${q}%</b>`) + meterRow('buzz', 'Buzz', Math.min(100, S.buzz), '');
+}
+const inGame = () => scr.classList.contains('ingame');
+function showHud(on) { $('#hud').classList.toggle('off', !on); scr.classList.toggle('ingame', on); if (on) hud(); }
+let toastEpoch = 0;
+function clearToasts() { toastEpoch++; $('#toasts').innerHTML = ''; }
+const AUDTXT = {
+  gamers: () => ['Gamers will appreciate that.', "Gamers won't forget that."],
+  corp: () => [`${bossName()} will appreciate that.`, `${bossName()} ${S.funding === 'self' ? 'are' : 'is'} not pleased.`],
+  team: () => ['Your team will appreciate that.', 'Your team is running on empty.']
+};
+function react(list) {
+  const box = $('#toasts'), ep = toastEpoch;
+  list.forEach(([a, pos], i) => setTimeout(() => {
+    if (ep !== toastEpoch) return;
+    const el = document.createElement('div'); el.className = 'toast';
+    el.innerHTML = `${icon(a)}<span>${esc(AUDTXT[a]()[pos ? 0 : 1])}</span>`;
+    box.appendChild(el); while (box.children.length > 3) box.firstElementChild.remove(); setTimeout(() => el.remove(), 3200);
+  }, i * 140));
+  hud();
+}
+function note(t) { const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = `<span>${esc(t)}</span>`; $('#toasts').appendChild(el); setTimeout(() => el.remove(), 2000); }
+
+// ---------- pause ----------
+function setTimers(on) { timersOn = on; scr.classList.toggle('notimer', !on); $('#ptimer').textContent = `Decision timers: ${on ? 'On' : 'Off'}`; }
+function setPaused(on) {
+  if (on && !inGame()) return;
+  paused = on; $('#pause').classList.toggle('on', on);
+  if (on) $('#presume').focus({ preventScroll: true }); else document.activeElement && document.activeElement.blur();
+}
+$('#pauseBtn').onclick = e => { e.stopPropagation(); setPaused(true); };
+$('#presume').onclick = e => { e.stopPropagation(); setPaused(false); };
+$('#ptimer').onclick = e => { e.stopPropagation(); setTimers(!timersOn); };
+$('#pause').addEventListener('click', e => e.stopPropagation());
+
+// ---------- input ----------
+let mode = null;
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'a', ' ': 'a', z: 'a', Z: 'a' };
+addEventListener('keydown', e => {
+  const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+  if (e.key === 'Escape' || (!typing && (e.key === 'p' || e.key === 'P'))) { if (inGame() || paused) { e.preventDefault(); setPaused(!paused); } return; }
+  if (paused) return;
+  if (typing) { if (e.key === 'Enter' && mode && mode.submit) { e.preventDefault(); mode.submit(); } return; }
+  if (e.target instanceof HTMLInputElement && e.target.type === 'range') return;
+  if (e.key === 's' || e.key === 'S') { setTimers(!timersOn); note(timersOn ? 'Decision timers on' : 'Decision timers off'); return; }
+  const k = KEYS[e.key]; if (!k || !mode) return;
+  if ((e.key === ' ' || e.key === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON' && !mode.own) return;
+  e.preventDefault(); mode.key && mode.key(k);
+});
+
+// ---------- decision timers: count down only while the game runs and timers are on ----------
+let timer = null;
+const usesTimers = () => S.funding !== 'self';   // self-published: no one is waiting on you
+function stopTimer() { if (timer) { clearInterval(timer.id); timer = null; } }
+function drawTimer() {
+  if (!timer) return;
+  const bar = $('#tbar'), num = $('#tnum');
+  if (bar) bar.firstElementChild.style.width = Math.max(0, timer.left / timer.dur * 100) + '%';
+  if (num) num.textContent = Math.ceil(Math.max(0, timer.left) / 1000);
+}
+function startTimer(onExpire, dur = 15000) {
+  stopTimer();
+  const t = { left: dur, dur, last: performance.now() };
+  t.id = setInterval(() => {
+    const now = performance.now(), dt = now - t.last; t.last = now;
+    if (!paused && timersOn) t.left -= dt;
+    drawTimer();
+    if (t.left <= 0 && timer === t) { stopTimer(); onExpire(); }
+  }, 100);
+  timer = t; drawTimer();
+}
+const TIMER = () => usesTimers() ? '<div id="tbar"><b style="width:100%"></b></div><span id="tnum">15</span>' : '';
+
+// ---------- dialogue and decisions ----------
+function say(who, text, opt = {}) {
+  return new Promise(res => {
+    const d = $('#dlg'); d.classList.remove('choice'); d.classList.add('on');
+    let i = 0, done = false;
+    const paint = () => { d.innerHTML = `${who ? `<span class="who">${esc(who)}</span>` : ''}${esc(text.slice(0, i))}${opt.html && done ? opt.html : ''}${done && !opt.hold ? '<span class="more"></span>' : ''}`; };
+    const iv = setInterval(() => { if (paused) return; i += 2; if (i >= text.length) { i = text.length; done = true; clearInterval(iv); paint(); if (opt.hold) res(); } else paint(); }, 16);
+    const advance = () => { if (!done) { i = text.length; done = true; clearInterval(iv); paint(); if (opt.hold) res(); return; } if (opt.hold) return; d.onclick = null; mode = null; res(); };
+    d.onclick = e => { if (e.target.closest('a,button')) return; advance(); };
+    if (!opt.hold) mode = { key: k => { if (k === 'a') advance(); } };
+    paint();
+  });
+}
+function hideDlg() { const d = $('#dlg'); d.classList.remove('on', 'choice'); d.onclick = null; const m = $('#menu'); m.classList.remove('on', 'top'); m.style.cssText = ''; }
+function optDetail(o) {
+  if (o.pros || o.cons) return (o.pros || []).map(t => `<span class="pc"><i class="pro" aria-label="Upside"></i>${esc(t)}</span>`).join('') + (o.cons || []).map(t => `<span class="pc"><i class="con" aria-label="Downside"></i>${esc(t)}</span>`).join('');
+  return `<span>${esc(o.detail || '')}</span>`;
+}
+// One panel per decision: the question, then each option with its own explanation beside it.
+async function choose(who, prompt, options, opt = {}) {
+  await say(who, prompt, { hold: true });
+  return new Promise(res => {
+    const d = $('#dlg'); let cur = 0, done = false;
+    d.classList.add('choice'); d.onclick = null;
+    d.innerHTML = TIMER() + `${who ? `<span class="who">${esc(who)}</span>` : ''}<p class="q">${esc(prompt)}</p><div class="opts">${options.map((o, i) => `<button class="opt" type="button" data-i="${i}"><b>${esc(o.label)}</b><div class="dt">${optDetail(o)}</div></button>`).join('')}</div>`;
+    const btns = [...d.querySelectorAll('.opt')];
+    const sel = i => { cur = (i + options.length) % options.length; btns.forEach((b, j) => b.classList.toggle('cur', j === cur)); if (opt.preview) view.preview = options[cur].k; };
+    const pick = (i, auto) => {
+      if (done) return; done = true; stopTimer(); mode = null; sel(i);
+      if (auto) flash('decided');
+      sleep(auto ? 900 : 150).then(() => { hideDlg(); res(options[i].k); });
+    };
+    btns.forEach((b, i) => { b.onclick = () => pick(i); b.onmouseenter = () => sel(i); });
+    mode = { key: k => { if (k === 'up' || k === 'left') sel(cur - 1); else if (k === 'down' || k === 'right') sel(cur + 1); else if (k === 'a') pick(cur); } };
+    sel(0);
+    if (usesTimers()) startTimer(() => pick(Math.max(0, options.findIndex(o => o.k === opt.corp)), true));
+  });
+}
+function flash(key) { const b = $('#banner'); b.innerHTML = `<div class="in">${pd(key, 28, '#e283ad')}</div>`; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); sleep(900).then(() => b.classList.remove('on')); }
+async function chapter(id) {
+  const [year, mission, line, src] = CHAPTERS[id];
+  S.year = year; hud(); hideDlg(); clearToasts();
+  const b = $('#banner');
+  b.innerHTML = `<div class="in">${pd('y' + year, 22, '#f7f1f5')}${pd(mission, 30, '#e283ad')}<p class="out">${esc(line)}</p>${src ? `<small>Source: <a href="${SRC[src][1]}" target="_blank" rel="noopener">${esc(SRC[src][0])}</a></small>` : ''}</div>`;
+  b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  const t0 = clockT;
+  await new Promise(r => {
+    let done = false;
+    function go(force) { if (done || paused || (force !== true && clockT - t0 < 1200)) return; done = true; scr.removeEventListener('click', go); mode = null; b.classList.remove('on'); r(); }
+    sleep(4200).then(() => go(true));
+    mode = { key: k => { if (k === 'a') go(); } };
+    setTimeout(() => { if (!done) scr.addEventListener('click', go); }, 0); // after the click that got us here finishes bubbling
+  });
+}
+
+// ---------- title ----------
+async function titleScreen() {
+  view.scene = 'title'; showHud(false); hideDlg();
+  const pg = $('#page');
+  pg.innerHTML = `<div class="title"><h1 class="logo" style="margin:0"><span>${pd('t1', 40, '#f7eef3', '#1b1524', '#e283ad')}</span><span class="l2">${pd('t2', 40, '#f7eef3', '#1b1524', '#e283ad')}</span><span class="l3">${pd('t3', 40, '#f7eef3', '#1b1524', '#e283ad')}${pd('t4', 56, '#e283ad')}</span></h1><button class="gta" type="button" id="pstart">${pd('startgame', 18, '#f7eef3')}</button><p class="copy out">&copy; Nony Khondaker, 2026</p></div>`;
+  pg.classList.add('on');
+  await new Promise(r => { $('#pstart').onclick = r; mode = { own: true, key: k => { if (k === 'a') r(); } }; });
+  mode = null; pg.classList.remove('on'); pg.innerHTML = '';
+}
+
+// ---------- chapter 1 ----------
+function nameEntry() {
+  return new Promise(res => {
+    const pg = $('#page');
+    pg.innerHTML = `<div class="namer box"><label for="sname">What would you like to name your studio?</label><div class="field"><input id="sname" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Studio name"><span class="count" id="cnt">0/14</span></div><div class="row"><button class="op sm" type="button" id="rnd">Random name</button><button class="op sm" type="button" id="ok" disabled>Confirm Studio Name</button></div></div>`;
+    pg.classList.add('on');
+    const inp = $('#sname');
+    const upd = () => { $('#cnt').textContent = `${inp.value.length}/14`; $('#ok').disabled = !inp.value.trim(); };
+    const submit = () => { if (!inp.value.trim()) return; mode = null; const v = inp.value.trim(); pg.classList.remove('on'); pg.innerHTML = ''; res(v); };
+    inp.oninput = upd;
+    $('#rnd').onclick = () => { inp.value = NAMES[Math.floor(Math.random() * NAMES.length)]; upd(); inp.focus(); };
+    $('#ok').onclick = submit;
+    mode = { submit, own: false, key: () => {} };
+    upd(); setTimeout(() => inp.focus({ preventScroll: true }), 50);
+  });
+}
+function teamPicker() {
+  return new Promise(res => {
+    let n = 30;
+    const m = $('#menu'), d = $('#dlg');
+    d.classList.remove('choice'); d.classList.add('on'); d.onclick = null; m.classList.add('on');
+    m.style.width = '170px';
+    m.innerHTML = `<div class="row"><button class="arrow" type="button" id="tm" aria-label="Fewer people"><i></i></button><b class="big" id="tn">30</b><button class="arrow r" type="button" id="tp" aria-label="More people"><i></i></button></div><input type="range" id="ts" min="5" max="300" step="1" value="30" aria-label="Team size"><div class="sub"><span id="tz"></span><br><span id="tc"></span><br><span id="td"></span></div>`;
+    view.narrow = true;
+    d.innerHTML = `<span class="who">YOU</span>How many people will you hire?<div class="act"><button class="op cur" type="button" id="tok">Hire 30</button></div>`;
+    const set = v => {
+      n = Math.max(5, Math.min(300, v)); const z = zone(n);
+      people = makePeople(n); hud();
+      $('#tn').textContent = n; $('#ts').value = n; $('#tok').textContent = `Hire ${n}`;
+      $('#tz').textContent = `${z[1]} team`; $('#tc').textContent = `${usd(n * M.COST)} a month in salaries`; $('#td').textContent = z[2];
+    };
+    const finish = () => { mode = null; view.narrow = false; m.classList.remove('on'); m.style.cssText = ''; res(n); };
+    $('#tm').onclick = () => set(n - 5); $('#tp').onclick = () => set(n + 5);
+    $('#ts').oninput = e => set(+e.target.value);
+    $('#tok').onclick = finish;
+    mode = { key: k => { if (k === 'left') set(n - 5); if (k === 'right') set(n + 5); if (k === 'up') set(n + 1); if (k === 'down') set(n - 1); if (k === 'a') finish(); } };
+    set(30);
+  });
+}
+async function founding() {
+  view.scene = 'found'; await chapter('found');
+  showHud(true);
+  await say('', 'An empty rented office. A folding chair. A dream.');
+  hideDlg();
+  const name = await nameEntry();
+  S.name = name; hud();
+  await say('', `${name} is open for business. Time to hire.`);
+  const n = await teamPicker();
+  view.npcs = true;
+  await say('PUBLISHER', "Video games are all the rage right now! Everyone's playing at home. We want in, and we'll pay for your whole game.");
+  const f = await choose('PUBLISHER', 'One condition: our money, our final say. Do we have a deal?', [
+    { k: 'pub', label: 'Sign the deal', pros: [`They pay ${usd(M.publisherBudget(n))}: three years of salaries.`], cons: ['If you stall on a decision, they make it.', 'They can cancel your game.'] },
+    { k: 'self', label: 'Self-publish', pros: ['Total creative control. Nobody can cancel it.', 'No clock on your decisions.'], cons: [`Your own savings: ${usd(M.savings(n))}. When it runs out, so do you.`] }], { corp: 'pub' });
+  view.npcs = false;
+  react(M.found(S, name, n, f));
+  await say('', f === 'pub' ? `${name} signs. The money arrives on Monday. So do the emails.` : `${name} goes it alone. Every dollar from here on is yours.`);
+}
+
+// ---------- chapter 2: build your game ----------
+function specSheet() {
+  return new Promise(res => {
+    const sp = { gfx: '3d', len: 'std', voice: 'text', online: 'solo' };
+    let row = 0, done = false;
+    const d = $('#dlg');
+    d.classList.add('on', 'choice'); d.onclick = null;
+    d.innerHTML = TIMER() + `<span class="who">${boss()}</span><p class="q">So what are you building? Choose what goes in, then pitch it.</p><div class="spec" id="specRows"></div><p class="outlook" id="specOut"></p><div class="act"><button class="op cur" type="button" id="spok">Pitch it</button></div>`;
+    const paint = () => {
+      view.spec = sp;
+      $('#specRows').innerHTML = SPECROWS.map(([k, lab, opts], r) => { const v = opts.find(o => o[0] === sp[k]); return `<span class="k">${lab}</span><div class="v ${r === row ? 'cur' : ''}"><button class="arrow" type="button" data-r="${r}" data-d="-1" aria-label="Previous ${lab}"><i></i></button><span>${esc(v[1])}</span><button class="arrow r" type="button" data-r="${r}" data-d="1" aria-label="Next ${lab}"><i></i></button></div>`; }).join('');
+      $('#specRows').querySelectorAll('.arrow').forEach(b => b.onclick = () => { row = +b.dataset.r; step(+b.dataset.d); });
+      const o = M.specOutlook(S, sp);
+      $('#specOut').innerHTML = `${SCOPE[o.size]}. Your ${S.team} people need about ${Math.round(o.months)} months. You can pay them for ${M.moneyLeft(S)} more.` +
+        (o.late ? '<span class="risk">Not enough time: expect an unfinished game.</span>' : '') +
+        (o.costly ? '<span class="risk">Risky: this team costs more than a game this size usually earns.</span>' : '') +
+        (!o.late && !o.costly ? '<span class="ok">Your team can finish this on time and budget.</span>' : '');
+    };
+    const step = dd => { const [k, , opts] = SPECROWS[row]; const i = opts.findIndex(o => o[0] === sp[k]); sp[k] = opts[(i + dd + opts.length) % opts.length][0]; paint(); };
+    const finish = auto => { if (done) return; done = true; stopTimer(); mode = null; if (auto) flash('decided'); sleep(auto ? 900 : 120).then(() => { hideDlg(); res(Object.assign({}, sp)); }); };
+    $('#spok').onclick = () => finish(false);
+    mode = { key: k => { if (k === 'up') { row = (row + 3) % 4; paint(); } if (k === 'down') { row = (row + 1) % 4; paint(); } if (k === 'left') step(-1); if (k === 'right') step(1); if (k === 'a') finish(false); } };
+    paint();
+    if (usesTimers()) startTimer(() => { Object.assign(sp, { gfx: 'open', len: 'long', voice: 'voice', online: 'live' }); paint(); finish(true); }, 30000);
+  });
+}
+async function pitch() {
+  view.scene = 'pitch'; view.preview = null; view.spec = null; await chapter('pitch');
+  await say(boss(), 'Everyone is chasing games that pay every month, not just once. Pitch me something that pays for itself.');
+  const sp = await specSheet();
+  react(M.pitchSpec(S, sp));
+  view.preview = null;
+  const money = await choose(boss(), 'And how does it make money?', [
+    { k: 'one', label: 'One price', detail: 'Players pay once and get everything.' },
+    { k: 'cos', label: 'Cosmetic shop', detail: 'Outfits for sale. No gameplay advantage.' },
+    { k: 'box', label: 'Mystery boxes', detail: 'Paid random rewards, some of them upgrades.' }], { corp: 'box', preview: true });
+  react(M.pitchMoney(S, money));
+  view.preview = null;
+  await sleep(1400);
+  const sz = { indie: 'an indie', aa: 'an AA', aaa: 'a AAA' }[S.size];
+  await say(boss(), `Approved. ${S.name} is making ${sz} game: ${specLabel(S.spec)}. Show me something at the next showcase.`);
+  await say('', 'A year of work goes by. The office gets louder, and the budget gets smaller.');
+}
+
+// ---------- chapter 3 ----------
+async function showcase() {
+  view.scene = 'show'; view.preview = null; await chapter('show');
+  const c = M.condition(S);
+  await say(boss(), c < 80
+    ? `The Game Awards showcase is in six weeks and the game is only ${c}% done. We are NOT showing a half-baked game. Fix it. I don't care how. We need our money back!`
+    : `The Game Awards showcase is in six weeks. The game is ${c}% done, and that is not enough. I want jaws on the floor. We need our money back!`);
+  const k = await choose(boss(), 'What goes up on that screen?', [
+    { k: 'honest', label: 'Honest demo', detail: 'Short and playable. What they see is real.' },
+    { k: 'polish', label: 'Crunch for the demo', detail: 'Six weeks of long nights for everyone.' },
+    { k: 'fake', label: 'Fake AI trailer', detail: 'Pre-rendered and spectacular. Not the real game.' }], { corp: 'fake', preview: true });
+  react(M.showcase(S, k)); syncQuits();
+  await say('', k === 'fake' ? 'The crowd goes wild. Nobody asks if it is real.' : k === 'polish' ? 'The demo shines. Nobody sees the cots under the desks.' : 'A modest crowd. The ones who came believe you.');
+}
+
+// ---------- chapter 4 ----------
+function syncQuits() { let here = people.filter(p => p.s === 'here').length; for (let i = people.length - 1; i >= 0 && here > S.team; i--) if (people[i].s === 'here') { people[i].s = 'quit'; here--; } hud(); }
+function pickDesks(need) {
+  return new Promise(res => {
+    const d = $('#dlg');
+    view.pick = { set: new Set(), need, manual: true }; view.cursor = people.findIndex(p => p.s === 'here');
+    const g = deskGrid(people.length);
+    d.classList.remove('choice'); d.classList.add('on'); d.onclick = null;
+    d.innerHTML = TIMER() + `<span class="who">YOU</span>Choose ${need} ${need === 1 ? 'person' : 'people'} to let go. Click a desk.<span class="det" id="pdet"></span><div class="act"><button class="op sm" type="button" id="pauto">Pick for me</button><button class="op sm" type="button" id="psend" disabled>Schedule the meeting</button></div>`;
+    const paint = () => {
+      const p = people[view.cursor], n = view.pick.set.size;
+      $('#pdet').innerHTML = `<i class="tri"></i>${esc(`${p ? p.n + ', ' + p.r : ''}. ${n} of ${need} chosen.`)}`;
+      $('#psend').disabled = n < need; $('#psend').classList.toggle('cur', n >= need);
+    };
+    const toggle = i => { if (!people[i] || people[i].s !== 'here') return; const s = view.pick.set; if (s.has(i)) s.delete(i); else if (s.size < need) s.add(i); };
+    const auto = () => { const idx = people.map((p, i) => p.s === 'here' ? i : -1).filter(i => i >= 0); while (view.pick.set.size < need) view.pick.set.add(idx[Math.floor(Math.random() * idx.length)]); paint(); };
+    const finish = () => { stopTimer(); mode = null; cv.onclick = null; const chosen = [...view.pick.set]; view.pick = null; res(chosen); };
+    $('#pauto').onclick = auto; $('#psend').onclick = () => view.pick.set.size >= need && finish();
+    mode = { own: true, key: k => {
+      if (k === 'left') view.cursor = Math.max(0, view.cursor - 1);
+      if (k === 'right') view.cursor = Math.min(people.length - 1, view.cursor + 1);
+      if (k === 'up') view.cursor = Math.max(0, view.cursor - g.cols);
+      if (k === 'down') view.cursor = Math.min(people.length - 1, view.cursor + g.cols);
+      if (k === 'a') { if (view.pick.set.size >= need && !view.pick.set.has(view.cursor)) return finish(); toggle(view.cursor); }
+      paint();
+    } };
+    cv.onclick = e => { if (paused) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * LW, y = (e.clientY - r.top) / r.height * LH; const col = Math.floor((x - g.gx) / g.c), row = Math.floor((y - g.gy) / g.c); if (col < 0 || col >= g.cols || row < 0) return; const i = row * g.cols + col; if (i >= people.length) return; view.cursor = i; toggle(i); paint(); };
+    paint();
+    if (usesTimers()) startTimer(() => { auto(); flash('decided'); sleep(900).then(finish); });
+  });
+}
+async function aiPick(need) {
+  const idx = people.map((p, i) => p.s === 'here' ? i : -1).filter(i => i >= 0);
+  view.pick = { set: new Set(), need, manual: false };
+  await say(boss(), `With ${S.team} people, you won't be choosing. Our new AI tool picks the ${need} names.`, { hold: true });
+  const steps = 12;
+  for (let s = 0; s < steps; s++) { while (view.pick.set.size < Math.round(need * (s + 1) / steps)) view.pick.set.add(idx[Math.floor(Math.random() * idx.length)]); await sleep(70); }
+  const chosen = [...view.pick.set];
+  await say(boss(), 'Done. It took 0.4 seconds. It did not ask how long anyone had worked here.');
+  view.pick = null;
+  return chosen;
+}
+function webinar(chosen) {
+  return new Promise(async res => {
+    const pg = $('#page');
+    const mic = '<svg viewBox="0 0 8 8"><rect x="3" y="1" width="2" height="4" rx="1" fill="#8d8697"/><path d="M1 1l6 6" stroke="#e283ad" stroke-width="1"/></svg>';
+    const cam = '<svg viewBox="0 0 8 8"><rect x="1" y="2.5" width="4.5" height="3.5" rx=".5" fill="#8d8697"/><path d="M5.5 4l2-1v3l-2-1z" fill="#8d8697"/><path d="M1 1l6 6" stroke="#e283ad" stroke-width="1"/></svg>';
+    const chat = '<svg viewBox="0 0 8 8"><path d="M1 2h6v3.5H3.5L2 7V5.5H1z" fill="#8d8697"/><path d="M1 1l6 6" stroke="#e283ad" stroke-width="1"/></svg>';
+    const shown = chosen.slice(0, chosen.length > 16 ? 15 : 16);
+    const initials = n => n.split(' ').map(x => x[0]).join('');
+    pg.innerHTML = `<div class="web"><div class="bar"><span>Organizational update</span><span>${chosen.length + 1} participants</span><span class="live" id="wt">00:00</span></div><div class="ctl"><span>${cam}Camera off by host</span><span>${mic}Muted by host</span><span>${chat}Chat disabled</span></div><div class="grid"><div class="t host">VP, PEOPLE<small>Host</small></div>${shown.map(i => `<div class="t">${esc(initials(people[i].n))}<small>${esc(people[i].n)}</small>${mic}</div>`).join('')}${chosen.length > shown.length ? `<div class="t">+${chosen.length - shown.length}</div>` : ''}</div></div>`;
+    pg.classList.add('on');
+    let sec = 0; const iv = setInterval(() => { if (paused) return; sec = Math.min(58, sec + 4); $('#wt').textContent = '00:' + String(sec).padStart(2, '0'); }, 200);
+    await say('VP, PEOPLE', 'Thank you for joining. To align with our strategic priorities, we are restructuring. If you received this invite, your role has been eliminated.');
+    clearInterval(iv); $('#wt').textContent = '00:58';
+    const who = chosen.length <= 2 ? chosen.map(i => people[i].n).join(' and ') : `${chosen.length} people`;
+    await say('', `The call ends after 58 seconds. ${who} never got to say a word.`);
+    await say('', 'This really happened. In 2026, id Software laid off staff on a call with cameras off, chat disabled and everyone muted. It lasted under a minute.', { html: ` <a href="${SRC.idsw[1]}" target="_blank" rel="noopener">${SRC.idsw[0]}</a>` });
+    pg.classList.remove('on'); pg.innerHTML = '';
+    res();
+  });
+}
+async function squeeze() {
+  view.scene = 'squeeze'; await chapter('squeeze');
+  const pct = S.team > 150 ? 30 : 20;
+  const reasons = ['restructuring', 'budget cuts', 'market conditions', 'a cancelled project elsewhere'];
+  const reason = S.funding === 'self' ? 'how fast the savings are going' : reasons[Math.min(3, Math.floor(S.patience / 26))];
+  const need = Math.max(1, Math.round(S.team * pct / 100));
+  await say(boss(), `Due to ${reason}, we need a ${pct}% budget cut by the end of the quarter. No exceptions.`);
+  const k = await choose(boss(), `${S.team} people work here. How do you cut ${pct}%?`, [
+    { k: 'layoff', label: `Lay off ${need}`, detail: `${pct}% of the team, by the end of the week.` },
+    { k: 'shrink', label: 'Shrink the game', detail: 'Cut a quarter of the planned content.' },
+    { k: 'paycut', label: 'Leaders take a pay cut', detail: 'Freeze hiring. Cut the top salaries first.' }], { corp: 'layoff' });
+  let laidRoles = null;
+  if (k === 'layoff') {
+    const chosen = S.team <= 20 ? await pickDesks(need) : await aiPick(need);
+    laidRoles = chosen.map(i => people[i].r);
+    hideDlg();
+    await webinar(chosen);
+    chosen.forEach(i => people[i].s = 'laid');
+  }
+  react(M.squeeze(S, k, laidRoles)); syncQuits();
+}
+
+// ---------- chapter 5 and 6 ----------
+async function holiday() {
+  view.scene = 'holiday'; await chapter('holiday');
+  const cond = M.condition(S), dm = M.delayMonths(S), ready = cond >= 95, cost = M.delayCost(S), left = M.cashLeft(S);
+  const after = S.layoffMix >= 1.25 ? ' Since the layoffs, nobody left knows how half the engine works.' : S.layoffMix && S.layoffMix <= 0.8 ? ' At least there are fewer meetings since the layoffs.' : '';
+  await say('YOUR TEAM', (ready ? `The game is ${cond}% done. We are proud of it.` : `The game is only ${cond}% done. Bug reports cover the wall. We need about ${dm} more months.`) + after);
+  const delayDetail = S.funding === 'self'
+    ? (cost > left ? `Costs ${usd(cost)}. You only have ${money(left)}: the money runs out first.` : `Costs ${usd(cost)} of your ${money(left)}.`)
+    : (cost > left ? `Costs ${usd(cost)}, but only ${money(left)} is left. ${bossName()} must pay the rest, or the studio runs out of money.` : `Costs ${usd(cost)}. ${bossName()} will not like it.`);
+  const opts = ready ? [
+    { k: 'ship', label: 'Ship it for the holidays', detail: 'It is ready. Holiday shoppers are waiting.' },
+    { k: 'delay', label: 'Polish a little longer', detail: delayDetail }]
+    : [
+    { k: 'ship', label: 'Ship it now', detail: 'Holiday shoppers, and whatever bugs are left.' },
+    { k: 'push', label: 'Crunch for 2 months', detail: 'Everyone works nights and weekends.' },
+    { k: 'delay', label: `Delay ${dm} months`, detail: delayDetail }];
+  const k = await choose(boss(), 'Holidays are when people buy games. We ship in November. Period.', opts, { corp: 'ship' });
+  react(M.holiday(S, k)); syncQuits();
+  if (S.refused) await say(boss(), 'Not one more cent. The budget was the budget.');
+  else if (S.ended === 'money') await say('', `${S.name} cannot pay for the delay. The savings are gone.`);
+  else if (S.extended) await say(boss(), 'Fine. We will cover the delay. This is the last time.');
+}
+const REVIEW_LINE = { unfinished: 'Critics call it unfinished and full of bugs.', rough: 'Critics like it, but list plenty of bugs.', polished: 'Critics praise how polished it is.', fake: 'Every review mentions the fake trailer.', box: 'Critics dock points for the mystery boxes.', tired: 'The exhausted team shows in the details.' };
+const SALES_LINE = { refunds: 'Refund requests pour in faster than sales.', empty: 'Players log in, then leave. The servers are quiet.', reviews: 'With reviews like these, few people buy it.', unknown: 'Hardly anyone has heard of it: the buzz was too low.', cost: 'It sells well, but the game cost too much to make.' };
+async function launch() {
+  view.scene = 'launch'; view.review = 0; view.shownReview = 0; view.launch = null;
+  CHAPTERS.launch[0] = S.delay ? 2026 : 2025;
+  await chapter('launch');
+  const { cond, review, why } = M.launchResults(S); hud();
+  const ps = Object.assign(M.newState(), JSON.parse(JSON.stringify(S))); M.finalize(ps);
+  const scale = Math.max(ps.sales, ps.breakeven) * 1.12 / 40;
+  view.launch = { filled: Math.round(ps.sales / scale), tape: Math.round(ps.breakeven / scale) };
+  view.review = review;
+  const iv = setInterval(() => { view.shownReview = Math.min(review, view.shownReview + 2); if (view.shownReview >= review) clearInterval(iv); }, 30);
+  await say('', `Launch day${S.delay ? ', a few months late' : ''}. Reviews: ${review} out of 100. ${why.slice(0, 2).map(w => REVIEW_LINE[w]).join(' ')}`.trim());
+  await say('', `Week one: ${fmt(ps.sales)} copies sold. ${S.name} needs ${fmt(ps.breakeven)} to break even. ${ps.ratio >= 1 ? (review >= 85 ? 'It is a hit.' : 'It is making its money back.') : SALES_LINE[ps.salesWhy] || ''}`.trim());
+  const rec = M.reception(S);
+  let k;
+  if (rec === 'great') k = await choose(boss(), 'Players love it. So, what does the studio do next?', [
+    { k: 'sequel', label: 'Start the sequel now', detail: `${bossName()} ${bv('is', 'are')} thrilled. The team gets no break.` },
+    { k: 'newip', label: 'Pitch a brand-new game', detail: `The team is fired up. ${bossName()} wanted a sure thing.` },
+    { k: 'expansion', label: 'Make a paid expansion', detail: 'More of what fans love. More work for the team.' }], { corp: 'sequel' });
+  else if (rec === 'mixed') k = await choose('COMMUNITY', 'Reviews are mixed. Players like it, but they want more. What do you do?', [
+    { k: 'fix', label: 'Free updates for a year', detail: 'Costs money. Earns trust.' },
+    { k: 'expansion', label: 'Sell a paid expansion', detail: 'More content, for a price.' },
+    { k: 'sequel', label: 'Move on to a sequel', detail: `${bossName()} ${bv('likes', 'like')} it. Players feel left behind.` }], { corp: 'expansion' });
+  else k = await choose('COMMUNITY', `${cond < 60 ? 'Bug reports are flooding in.' : 'Players are disappointed.'} Refund requests too. What do you say?`, [
+    { k: 'fix', label: 'Free fixes and refunds', detail: 'Costs money. Earns trust.' },
+    { k: 'blame', label: 'Blame a loud minority', detail: 'Hold the line in public.' },
+    { k: 'dlc', label: 'Sell paid DLC now', detail: 'More money from the players you have.' }], { corp: 'dlc' });
+  react(M.respond(S, k));
+  await sleep(900);
+}
+
+// ---------- endings ----------
+function endingText() {
+  const n = S.name, e = S.ending, up = { sequel: ' Pre-production had already started.', newip: '', expansion: ' The expansion is in the works.' }[S.choices.launch] || '';
+  if (e === 'hit') return `${n}'s game sold ${fmt(S.sales)} copies against ${fmt(S.breakeven)} needed. The biggest, slowest, riskiest bet ${n} ever made paid off.${S.delay ? ' Every delay was worth it.' : ''}`;
+  if (e === 'next') return `${n}'s game sold ${fmt(S.sales)} copies against ${fmt(S.breakeven)} needed. Instead of a sequel, the team pitched something new, and got a yes.`;
+  if (e === 'sequel') { let t = `${n}'s game sold ${fmt(S.sales)} copies against ${fmt(S.breakeven)} needed. ${bossName()} want${S.funding === 'self' ? '' : 's'} a sequel.${up}`; if (S.locked) t += ' Profitable, but players hate you.'; if (S.morale < 40) t += ' Half the team will not be back.'; return t; }
+  if (e === 'loved') return `Reviews: ${S.review}. Sales: ${fmt(S.sales)} of the ${fmt(S.breakeven)} needed. ${SALES_LINE[S.salesWhy] || ''} "${n} will be merged into other teams."`;
+  if (e === 'downsized') return S.thin ? `It made its money back, just. With reviews of ${S.review}, ${bossName().toLowerCase()} wanted a hit. ${n} lets people go to cut costs.` : `Sales: ${fmt(S.sales)} of the ${fmt(S.breakeven)} needed. ${SALES_LINE[S.salesWhy] || ''} ${n} ${S.ratio >= 0.5 ? 'survives at half its size' : 'keeps a skeleton crew'}.`;
+  if (e === 'broken') return 'Players found the bugs in an hour. Refunds, a store removal, then layoffs two weeks later.';
+  if (e === 'shutdown') return `${S.review < 65 ? 'Players tried it and left.' : 'Not enough players logged in.'} The servers went dark. The closure notice came a month later.`;
+  if (e === 'cancelled') return `A 15-minute video call. ${n}'s game will never come out.`;
+  if (S.refused) return `${bossName()} refused to pay for the delay. With no money left, ${n} shut down before launch.`;
+  return M.condition(S) >= 65 ? `The money ran out before launch. A bigger company bought ${n} and changed the name on the door.` : `The money ran out before launch. ${n} shut down, and the movers came on a Tuesday.`;
+}
+async function ending() {
+  stopTimer();
+  if (S.ended) await sleep(1800);
+  hideDlg(); clearToasts();
+  const e = M.finalize(S);
+  let need = people.filter(p => p.s === 'here').length - S.team;
+  for (let i = 0; i < people.length && need > 0; i++) if (people[i].s === 'here') { people[i].s = 'laid'; need--; }
+  S.year = 2026; view.scene = 'end'; hud();
+  const E = endInfo(e), b = $('#banner');
+  b.innerHTML = `<div class="in">${pd('e_' + e, 34, E[1])}</div>`; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  await sleep(1800); b.classList.remove('on');
+  await say('', endingText());
+  await say('', `In real life: ${E[2]}`, { html: ` <a href="${SRC[E[3]][1]}" target="_blank" rel="noopener">${esc(SRC[E[3]][0])}</a>` });
+  hideDlg(); showHud(false);
+  await creditsPage(); await pathPage(); await officePage(); await finalPage();
+}
+function nextBtn(pg, extra) { return new Promise(r => { const b = pg.querySelector('.next'); const go = () => { mode = null; r(); }; b.onclick = go; mode = { own: true, key: k => { if (k === 'a') go(); else if (extra) extra(k); } }; b.focus({ preventScroll: true }); }); }
+async function creditsPage() {
+  const pg = $('#page');
+  const groups = ROLES.map(r => [r, people.filter(p => p.r === r)]).filter(x => x[1].length);
+  const laid = people.filter(p => p.s === 'laid').length;
+  const kept = laid === 0 ? `<span class="src kept">No one at ${esc(S.name)} was laid off. You kept your team together. Congratulations.</span>` : '';
+  pg.innerHTML = `<div class="end"><div class="hd">${pd('credits', 20, '#f7f1f5')}<span class="src">Struck through: laid off or quit. Almost half of laid-off game workers had not found a new job (<a href="${SRC.wcc[1]}" target="_blank" rel="noopener">GDC 2026</a>).</span>${kept}</div><div class="rollbox${laid === 0 ? ' low' : ''}"><div class="roll" style="animation-duration:${Math.min(36, 8 + people.length / 7)}s"><div class="h">${esc(S.name)}</div>${groups.map(([r, ps]) => `<div class="h">${esc(r)}s</div>${ps.map(p => `<div class="${p.s !== 'here' ? 'g' : ''}">${esc(p.n)}${p.s === 'laid' ? '<em>laid off</em>' : p.s === 'quit' ? '<em>quit</em>' : ''}</div>`).join('')}`).join('')}${laid === 0 ? '<div class="kept">Everyone in these credits still has a job.</div>' : ''}</div></div><button class="next" type="button">Next</button></div>`;
+  pg.classList.add('on'); await nextBtn(pg);
+}
+const shortSrc = n => n.replace(' State of the Industry', '').replace(/ \(.*\)$/, '').replace(/ on the .*$/, '');
+function pathNodes() {
+  const c = S.choices, out = [], z = zone(S.team0), won = ['sequel', 'hit', 'next'].includes(S.ending), broke = M.condition(S) < 60;
+  const t = S.team0;
+  const teamCase = t <= 8 ? ['Balatro was made by one developer and sold 5 million copies in under a year.', 'balatro']
+    : t <= 20 ? ['Hades was made by a team of just under 20 people.', 'hades']
+    : t <= 60 ? (won ? ['Supergiant grew from 7 people to about 25 and shipped Hades II.', 'supergiant'] : ['Tango Gameworks made the acclaimed Hi-Fi Rush. Microsoft closed it anyway.', 'tango'])
+    : t <= 150 ? ['About 17% of game credits go to management roles.', 'hush'] : ['Two-thirds of people at AAA studios saw layoffs in two years.', 'gdc'];
+  out.push(['2021', `Hired ${t} people (${z[1]})`, teamCase]);
+  out.push(['2021', LABEL.funding[c.funding], CASE.funding[c.funding]]);
+  if (c.spec) out.push(['2022', `${{ indie: 'Indie', aa: 'AA', aaa: 'AAA' }[c.size]} game: ${specLabel(c.spec)}`, c.spec.online === 'live' ? (S.ending === 'shutdown' || !won ? CASE.scope.live : ['Helldivers 2, an online co-op shooter, sold 12 million copies in 12 weeks.', 'helldivers']) : CASE.scope[c.size]]);
+  if (c.money) out.push(['2022', LABEL.money[c.money], CASE.money[c.money]]);
+  if (c.showcase) out.push(['2023', LABEL.showcase[c.showcase], CASE.showcase[c.showcase]]);
+  if (c.squeeze) {
+    let sq = CASE.squeeze[c.squeeze];
+    if (c.squeeze === 'layoff' && S.layoffMix) {
+      const hit = S.layoffMix >= 1.25 ? 'Most of the people you let go built the game, so work slowed down after.' : S.layoffMix <= 0.8 ? 'Most of the people you let go were managers and support staff. The builders stayed.' : '';
+      if (hit) sq = [hit + ' ' + sq[0], sq[1]];
+    }
+    out.push(['2024', LABEL.squeeze[c.squeeze], sq]);
+  }
+  if (c.holiday) {
+    const hc = c.holiday === 'ship' ? (broke ? CASE.holiday.ship : ['God of War Ragnarok launched on November 9 and sold 5.1 million copies in a week.', 'ragnarok'])
+      : c.holiday === 'delay' ? (won ? CASE.holiday.delay : ['Skull and Bones was delayed six times and reportedly cost over $120 million.', 'skull'])
+      : CASE.holiday[c.holiday];
+    out.push(['2025', LABEL.holiday[c.holiday], hc]);
+  }
+  if (c.launch) out.push(['Launch', LABEL.launch[c.launch], CASE.launch[c.launch]]);
+  const E = endInfo(S.ending);
+  const result = S.ended === 'cancelled' ? 'The game never came out.' : S.ended === 'money' ? 'The money ran out before launch.' : `${S.name} sold ${fmt(S.sales)} copies and needed ${fmt(S.breakeven)}.`;
+  out.push(['2026', E[0], [result, null], true]);
+  return out;
+}
+async function pathPage() {
+  const pg = $('#page'), steps = pathNodes(), GAP = 78, W = 140, n = steps.length;
+  pg.innerHTML = `<div class="end tl"><div class="hd">${pd('path', 18, '#f7f1f5')}<span class="src">Every choice you made has already happened to a real studio.</span></div>
+  <div class="track" id="track" tabindex="0" aria-label="Your choices, in order"><div class="rail" style="width:${(n - 1) * GAP + W}px">${steps.map(([when, t, [cs, src], fin], i) => `<div class="step ${i % 2 ? 'dn' : 'up'} ${fin ? 'fin' : ''}" style="left:${i * GAP}px"><i class="dot"></i><div class="card"><em class="yr">${esc(when)}</em><b>${esc(t)}</b><span>${esc(cs)}${src ? ` <a href="${SRC[src][1]}" target="_blank" rel="noopener">${esc(shortSrc(SRC[src][0]))}</a>` : ''}</span></div></div>`).join('')}</div></div>
+  <div class="pxbar"><button class="arrow" type="button" id="tlL" aria-label="Earlier choices"><i></i></button><div class="pxtrack" id="tlTrack"><b id="tlThumb"></b></div><button class="arrow r" type="button" id="tlR" aria-label="Later choices"><i></i></button><span id="tlPos"></span></div><button class="next" type="button">Next</button></div>`;
+  pg.classList.add('on');
+  const tr = $('#track'), tk = $('#tlTrack'), th = $('#tlThumb'), SEG = 6;
+  const sync = () => {
+    const max = Math.max(1, tr.scrollWidth - tr.clientWidth), tw = tk.clientWidth;
+    const w = Math.max(SEG * 2, Math.round(tw * tr.clientWidth / tr.scrollWidth / SEG) * SEG);
+    th.style.width = w + 'px'; th.style.left = Math.round((tw - w) * tr.scrollLeft / max / SEG) * SEG + 'px';
+    const first = Math.min(n, Math.floor(tr.scrollLeft / GAP + 0.5) + 1), last = Math.min(n, Math.floor((tr.scrollLeft + tr.clientWidth - W + 20) / GAP) + 1);
+    $('#tlPos').textContent = `${first}-${Math.max(first, last)} of ${n}`;
+  };
+  const jump = d => { tr.scrollLeft += d * GAP * 2; };
+  tr.addEventListener('scroll', sync);
+  tr.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tr.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  let drag = null;
+  tr.addEventListener('pointerdown', e => { if (e.target.closest('a')) return; drag = { x: e.clientX, s: tr.scrollLeft, k: scr.getBoundingClientRect().width / LW }; tr.setPointerCapture(e.pointerId); tr.classList.add('grab'); });
+  tr.addEventListener('pointermove', e => { if (drag) tr.scrollLeft = drag.s - (e.clientX - drag.x) / drag.k; });
+  const end = () => { drag = null; tr.classList.remove('grab'); };
+  tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
+  const seek = e => { const r = tk.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); tr.scrollLeft = f * (tr.scrollWidth - tr.clientWidth); };
+  tk.addEventListener('pointerdown', e => { seek(e); tk.setPointerCapture(e.pointerId); tk.onpointermove = seek; });
+  tk.addEventListener('pointerup', () => { tk.onpointermove = null; });
+  $('#tlL').onclick = () => jump(-1); $('#tlR').onclick = () => jump(1);
+  sync();
+  await nextBtn(pg, k => { if (k === 'right') jump(1); if (k === 'left') jump(-1); });
+}
+async function officePage() {
+  const pg = $('#page');
+  const laid = people.filter(p => p.s === 'laid').length;
+  const total = 3500, lost = 110, mine = laid ? Math.max(1, Math.round(laid / 100)) : 0;
+  const lead = laid ? `${S.name}'s layoffs were not a one-off. They were part of a wave.` : `${S.name} kept its people. Across the industry, thousands didn't.`;
+  pg.innerHTML = `<div class="end"><div class="hd">${pd('office', 18, '#f7f1f5')}</div>
+  <p class="lead">${esc(lead)}</p><p class="lead2">By October 20, 2026, 10,977 game workers had lost their jobs. That is about 1 in every 32 people who make games.</p>
+  <div class="leg"><span><i style="background:#4a3f59"></i>Working in games: about 350,000</span><span><i style="background:#a796dd"></i>Laid off in 2026</span><span><i style="background:#e283ad"></i>Laid off from ${esc(S.name)}: ${laid}</span><span class="per">Each block is 100 people.</span></div>
+  ${mine ? `<div class="you"><i></i>${esc(S.name)}</div>` : '<div class="you"></div>'}<canvas id="wf" width="363" height="87" aria-label="Unit chart: 3,500 blocks for game workers, 110 laid off in 2026, ${mine} from your studio"></canvas>
+  <div class="src" style="margin-top:3px">Workforce: Amir Satvat's estimate via <a href="${SRC.workforce[1]}" target="_blank" rel="noopener">GamesBeat</a>. Layoffs: <a href="${SRC.tweak[1]}" target="_blank" rel="noopener">ASGC tracker via TweakTown</a>.${laid && laid < 100 ? ` ${esc(S.name)}'s ${laid} ${laid === 1 ? 'person is' : 'people are'} shown as one block.` : ''}</div><button class="next" type="button">Next</button></div>`;
+  pg.classList.add('on');
+  const c = $('#wf').getContext('2d'), cols = 121;
+  for (let i = 0; i < total; i++) {
+    c.fillStyle = i < mine ? '#e283ad' : i < lost ? '#a796dd' : '#4a3f59';
+    c.fillRect((i % cols) * 3, Math.floor(i / cols) * 3, 2, 2);
+  }
+  await nextBtn(pg);
+}
+const TIERKEY = { "Players' Favorite": 'tier_fav', Respected: 'tier_resp', Neutral: 'tier_neu', Questionable: 'tier_q', Irredeemable: 'tier_irr' };
+async function finalPage() {
+  const pg = $('#page');
+  const laid = people.filter(p => p.s === 'laid').length, share = people.length ? Math.round(100 * laid / people.length) : 0;
+  const E = endInfo(S.ending), t = M.tier(S), pos = pct((S.profile + 100) / 2), q = S.work ? M.condition(S) : 0;
+  const relRow = ([k, l, v]) => `<div class="rr"><div class="l">${icon(k)}<span>${esc(l)}</span>${heart(v)}<em>${mood(v)}</em></div><div class="b"><i class="${v < 30 ? 'low' : ''}" style="width:${pct(v)}%"></i></div></div>`;
+  const gameRow = (k, l, v, right) => `<div class="rr"><div class="l">${icon(k)}<span>${l}</span><em>${right}</em></div><div class="b"><i class="${v < 30 ? 'low' : ''}" style="width:${pct(v)}%"></i></div></div>`;
+  pg.innerHTML = `<div class="fin2"><div class="t">${pd('e_' + S.ending, 24, E[1])}</div>
+  <div class="prof"><span>How players see ${esc(S.name)}</span><div class="stars">${stars()}</div>${pd(TIERKEY[t], 16, S.locked ? '#e283ad' : '#f7f1f5')}<div class="scale" aria-label="Studio Profile ${Math.round(S.profile)} on a scale from minus 100 to 100"><div class="seg"><i></i><i></i><i></i><i></i><i></i></div><b style="left:${pos}%"></b><div class="ends"><span>Irredeemable</span><span>Players' Favorite</span></div></div></div>
+  <div class="rel">${REL().map(relRow).join('')}<div class="gap"></div>${gameRow('quality', 'Quality', q, q + '%')}${gameRow('buzz', 'Buzz', Math.min(100, S.buzz), '')}</div>
+  <div class="foot"><p class="q">In two years, 28% of game workers were laid off. At ${esc(S.name)}: ${share}%. <a class="src" href="${SRC.pcg[1]}" target="_blank" rel="noopener">GDC 2026</a></p><button class="gta" type="button" id="restart">${pd('restart', 16, '#f7eef3')}</button></div></div>`;
+  pg.classList.add('on');
+  await new Promise(r => { $('#restart').onclick = r; mode = { own: true, key: k => { if (k === 'a') r(); } }; });
+  mode = null; pg.classList.remove('on'); pg.innerHTML = '';
+}
+
+// ---------- main ----------
+async function run() {
+  while (true) {
+    fresh(); lastCash = null; hud();
+    await titleScreen();
+    await founding();
+    await pitch();
+    await showcase();
+    await squeeze();
+    if (!S.ended) await holiday();
+    if (!S.ended) await launch();
+    await ending();
+  }
+}
+$('#pTitle').innerHTML = pd('paused', 30, '#f7eef3');
+requestAnimationFrame(render);
+const fontReady = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('8px "Press Start 2P"'), sleep(2500)]) : Promise.resolve();
+fontReady.then(run);
+}
+</script>
+</body>
+</html>
